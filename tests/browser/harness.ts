@@ -180,6 +180,11 @@ export class TestDuck implements SqlEngine {
     return { table, timing: { ms: performance.now() - started, rows: table.numRows } };
   }
 
+  /** Register an Arrow IPC stream as the table `name`. */
+  async insertArrowIPC(name: string, ipc: Uint8Array): Promise<void> {
+    await this.conn.insertArrowFromIPCStream(ipc, { name, create: true });
+  }
+
   async describe(relation: string): Promise<Map<string, string>> {
     const { table } = await this.run(`DESCRIBE SELECT * FROM ${relation}`);
     const out = new Map<string, string>();
