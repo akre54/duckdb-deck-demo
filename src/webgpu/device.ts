@@ -2,7 +2,7 @@
 
 export interface Gpu {
   device: GPUDevice;
-  /** Kept so a library that wraps the device (luma's `WebGPUDevice`) can report adapter info. */
+  /** The adapter the device came from, for its features, limits and info. */
   adapter: GPUAdapter;
   context: GPUCanvasContext;
   format: GPUTextureFormat;
@@ -24,8 +24,8 @@ export async function initGpu(canvas: HTMLCanvasElement): Promise<Gpu> {
 
   const device = await adapter.requestDevice({
     // Our kernels do not use subgroups, but luma's compute does when the device has them: its
-    // group-by coalesces keys across a subgroup instead of hammering one atomic per row, 6.7×
-    // faster at 4M rows on 16 groups (FINDINGS §13). A feature not requested is not there.
+    // sorts, histograms and reductions pick subgroup kernels. In 9.4.2 this was worth 6.7× on a
+    // few-group sum (FINDINGS §13). A feature not requested is not there.
     requiredFeatures: adapter.features.has('subgroups') ? ['subgroups'] : [],
     requiredLimits: {
       // 1M points x vec3 f32 is 12 MB; ask for headroom so the 5M bench can run.

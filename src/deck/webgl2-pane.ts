@@ -8,8 +8,8 @@
  *
  * Read the caveats before believing any number this produces:
  *
- *   1. deck.gl 9 renders through luma.gl's WebGL2 backend here. Its WebGPU backend is
- *      experimental and not what `npm install @deck.gl/core` gives you. So a frame-time
+ *   1. deck.gl renders through luma.gl's WebGL2 backend here, by choice: this pane is the
+ *      no-compute case (deck 10 would pick WebGPU if left to itself). So a frame-time
  *      comparison is across two graphics APIs, not two architectures.
  *   2. The camera framing is approximate. OrbitView's `zoom` is not our `distance`, and
  *      chasing an exact match would not change what is being measured.

@@ -822,7 +822,7 @@ describe('source providers', () => {
   });
 
   it('deck draws the kernel’s buffers: hilo positions and packed RGBA8 color', async () => {
-    // FINDINGS §5a's two layout blockers, removed from our side. deck 9.4 derives `unorm8x3`
+    // FINDINGS §5a's two layout blockers, removed from our side. deck derives `unorm8x3`
     // for a 3-component f32 color (not a WebGPU vertex format) and wants fp64 positions at a
     // 24-byte stride. The kernel now writes color as one RGBA8 u32 a row (`unorm8x4`), and on
     // the deck-webgpu target it writes position as `[hi.xyz, lo.xyz]`, deck's fp64 layout.

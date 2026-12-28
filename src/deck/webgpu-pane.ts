@@ -15,8 +15,8 @@
  * our WebGPU device, allocates luma Buffers, runs the planner's generated WGSL through
  * luma's compute pipeline, and hands the resulting buffers to a ScatterplotLayer.
  *
- * Whatever happens is reported through `status()` rather than thrown away — deck 9.4's
- * WebGPU *render* path is experimental, so a compute success with a render failure is a
+ * Whatever happens is reported through `status()` rather than thrown away. deck draws later,
+ * outside the call that ran the kernel, so a compute success with a render failure is a
  * genuinely useful result and is recorded as such.
  */
 
@@ -194,7 +194,7 @@ export class DeckWebgpuPane {
       if (!position) throw new Error(`no buffer for position attribute '${posName}'`);
       const size = this.buffers.get(sizeName);
 
-      // Colour binds only when the kernel packed it as RGBA8. deck.gl 9.4's WebGPU path
+      // Colour binds only when the kernel packed it as RGBA8. deck.gl's WebGPU path (10.0.0)
       // derives a `unorm8x3` vertex format for a 3-component f32 colour, and `unorm8x3` is not
       // a valid GPUVertexFormat (WebGPU defines unorm8x2 and unorm8x4), so binding that makes
       // render pipeline creation throw. A packed u32 per row is exactly `unorm8x4`, the
@@ -216,7 +216,7 @@ export class DeckWebgpuPane {
             // reads as `[hi.xyz, lo.xyz]` per row, a 24-byte stride. A `hilo` position is
             // that layout byte for byte (planner `packing.ts`; the deck-webgpu target asks
             // for it), so it binds with the layer's own type. An f32 position needs `type:
-            // 'float32'`, and deck 9.4 still derives the 24-byte stride and rejects it as
+            // 'float32'`, and deck 10.0.0 still derives the 24-byte stride and rejects it as
             // half the size (FINDINGS §5a point 1).
             getPosition: posDecl?.format === 'hilo'
               ? { buffer: position, size: width(posName) }
@@ -245,7 +245,7 @@ export class DeckWebgpuPane {
       this.status.render = this.firstRenderError ? 'failed' : 'ok';
       this.status.detail = this.firstRenderError
         ? `compute succeeded and the buffers bound, but deck's WebGPU draw failed: ${this.firstRenderError}`
-        : `kernel ran on luma's device; ${this.status.sharedBuffers.length} app-owned buffer(s) bound to a ScatterplotLayer with no readback${colorUnbound ? `. ${colName} was computed on the GPU but left unbound: it is not packed RGBA8, and deck 9.4 derives an invalid unorm8x3 vertex format for 3-component colours.` : ''}`;
+        : `kernel ran on luma's device; ${this.status.sharedBuffers.length} app-owned buffer(s) bound to a ScatterplotLayer with no readback${colorUnbound ? `. ${colName} was computed on the GPU but left unbound: it is not packed RGBA8, and deck derives an invalid unorm8x3 vertex format for 3-component colours.` : ''}`;
     } catch (err) {
       // Which half failed matters, so do not collapse them into one flag.
       if (this.status.compute === 'pending') this.status.compute = 'failed';

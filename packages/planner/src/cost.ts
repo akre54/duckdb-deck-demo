@@ -86,7 +86,8 @@ export const DEFAULT_COSTS: CostConstants = {
   renderFixedMs: 0.05,
   renderPerInstanceMs: 6.3e-6,
   // luma.gl GPU Dataframe on Apple Metal-3 (FINDINGS §12): 0.33 ms at 100k rows and 1.58 ms at
-  // 4M, filter only, drained. Compile is the warm figure; the first one is ~5x that.
+  // 4M, filter only, drained. Compile is the warm figure; the first one is ~5x that. Measured on
+  // luma 9.4.2; 10.0.7 lands within noise of it (FINDINGS §12), so these stand.
   compactFixedMs: 0.3,
   compactPerRowMs: 3.1e-7,
   compactCompileMs: 25,
