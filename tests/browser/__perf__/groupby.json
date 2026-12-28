@@ -1,5 +1,5 @@
 {
-  "date": "2026-10-01T17:26:24.375Z",
+  "date": "2026-12-28T02:17:43.724Z",
   "adapter": {
     "vendor": "apple",
     "architecture": "metal-3",
@@ -12,8 +12,8 @@
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 41.84499979019165,
-      "updateMs": 6.519999980926514,
+      "buildMs": 26.28499984741211,
+      "updateMs": 4.134999990463257,
       "meanError": 0
     },
     {
@@ -21,28 +21,28 @@
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 62.394999980926514,
-      "meanError": 0.000002382933262421593,
-      "note": "means differ run to run",
-      "updateMs": 6.635000228881836
+      "buildMs": 42.86999988555908,
+      "meanError": 1.4189323239460365e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.309999942779541
     },
     {
       "engine": "luma+readback",
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 62.394999980926514,
-      "meanError": 0.000002382933262421593,
-      "note": "means differ run to run",
-      "updateMs": 6.244999885559082
+      "buildMs": 42.86999988555908,
+      "meanError": 1.4189323239460365e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.049999952316284
     },
     {
       "engine": "luma count-only",
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 6.289999961853027,
-      "updateMs": 0.815000057220459,
+      "buildMs": 3.634999990463257,
+      "updateMs": 0.8899998664855957,
       "meanError": null
     },
     {
@@ -50,28 +50,28 @@
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 393.73499965667725,
-      "meanError": 0.000001980333553961603,
-      "note": "means differ run to run",
-      "updateMs": 2.0999999046325684
+      "buildMs": 17.625,
+      "meanError": 1.4189323239460365e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.684999942779541
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 393.73499965667725,
-      "meanError": 0.000001980333553961603,
-      "note": "means differ run to run",
-      "updateMs": 2.0799999237060547
+      "buildMs": 17.625,
+      "meanError": 1.4189323239460365e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.75
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 7.900000095367432,
-      "updateMs": 0.7950000762939453,
+      "buildMs": 3.3499999046325684,
+      "updateMs": 0.8449997901916504,
       "meanError": null
     },
     {
@@ -79,8 +79,8 @@
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 1.4000000953674316,
-      "updateMs": 1,
+      "buildMs": 1.1400001049041748,
+      "updateMs": 0.940000057220459,
       "meanError": 0,
       "note": "f64 reference"
     },
@@ -89,8 +89,8 @@
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 9.90500020980835,
-      "updateMs": 5.275000095367432,
+      "buildMs": 3.549999952316284,
+      "updateMs": 2.2899999618530273,
       "meanError": 0
     },
     {
@@ -98,28 +98,28 @@
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 8.289999961853027,
-      "meanError": 5.000810138875186e-7,
-      "note": "means differ run to run",
-      "updateMs": 2.2699999809265137
+      "buildMs": 4.490000009536743,
+      "meanError": 1.2647061171639494e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.630000114440918
     },
     {
       "engine": "luma+readback",
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 8.289999961853027,
-      "meanError": 5.000810138875186e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.4549999237060547
+      "buildMs": 4.490000009536743,
+      "meanError": 1.2647061171639494e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.625
     },
     {
       "engine": "luma count-only",
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 5.514999866485596,
-      "updateMs": 0.9549999237060547,
+      "buildMs": 3.504999876022339,
+      "updateMs": 0.8999998569488525,
       "meanError": null
     },
     {
@@ -127,34 +127,188 @@
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 12.619999885559082,
-      "meanError": 4.696190633553657e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.4750003814697266
+      "buildMs": 4.2850000858306885,
+      "meanError": 1.2647061171639494e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.565000057220459
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 12.619999885559082,
-      "meanError": 4.696190633553657e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.255000114440918
+      "buildMs": 4.2850000858306885,
+      "meanError": 1.2647061171639494e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.5850000381469727
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 100000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 7.055000305175781,
-      "updateMs": 0.9800000190734863,
+      "buildMs": 2.674999952316284,
+      "updateMs": 0.809999942779541,
       "meanError": null
     },
     {
       "engine": "js",
       "rows": 100000,
       "bins": 16,
+      "selectivity": 0.05,
+      "buildMs": 0.21500015258789062,
+      "updateMs": 0.20000004768371582,
+      "meanError": 0,
+      "note": "f64 reference"
+    },
+    {
+      "engine": "duckdb",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.5,
+      "buildMs": 5.865000009536743,
+      "updateMs": 3.5,
+      "meanError": 0
+    },
+    {
+      "engine": "luma",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.5,
+      "buildMs": 12.914999961853027,
+      "meanError": 1.9160648767538873e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.9149999618530273
+    },
+    {
+      "engine": "luma+readback",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.5,
+      "buildMs": 12.914999961853027,
+      "meanError": 1.9160648767538873e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.8449997901916504
+    },
+    {
+      "engine": "luma count-only",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.5,
+      "buildMs": 3.0299999713897705,
+      "updateMs": 0.9000000953674316,
+      "meanError": null
+    },
+    {
+      "engine": "luma (subgroups)",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.5,
+      "buildMs": 9.65499997138977,
+      "meanError": 1.9160648767538873e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.7349998950958252
+    },
+    {
+      "engine": "luma+readback (subgroups)",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.5,
+      "buildMs": 9.65499997138977,
+      "meanError": 1.9160648767538873e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.6050000190734863
+    },
+    {
+      "engine": "luma count-only (subgroups)",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.5,
+      "buildMs": 2.7200000286102295,
+      "updateMs": 0.8349997997283936,
+      "meanError": null
+    },
+    {
+      "engine": "js",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.5,
+      "buildMs": 1.1449999809265137,
+      "updateMs": 0.9700000286102295,
+      "meanError": 0,
+      "note": "f64 reference"
+    },
+    {
+      "engine": "duckdb",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.05,
+      "buildMs": 4.575000047683716,
+      "updateMs": 2.419999837875366,
+      "meanError": 0
+    },
+    {
+      "engine": "luma",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.05,
+      "buildMs": 4.539999961853027,
+      "meanError": 1.5583368058271824e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.684999942779541
+    },
+    {
+      "engine": "luma+readback",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.05,
+      "buildMs": 4.539999961853027,
+      "meanError": 1.5583368058271824e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.7999999523162842
+    },
+    {
+      "engine": "luma count-only",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.05,
+      "buildMs": 2.200000047683716,
+      "updateMs": 0.5900001525878906,
+      "meanError": null
+    },
+    {
+      "engine": "luma (subgroups)",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.05,
+      "buildMs": 3.240000009536743,
+      "meanError": 1.5583368058271824e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 0.9900000095367432
+    },
+    {
+      "engine": "luma+readback (subgroups)",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.05,
+      "buildMs": 3.240000009536743,
+      "meanError": 1.5583368058271824e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.0699999332427979
+    },
+    {
+      "engine": "luma count-only (subgroups)",
+      "rows": 100000,
+      "bins": 1024,
+      "selectivity": 0.05,
+      "buildMs": 2.1599998474121094,
+      "updateMs": 0.690000057220459,
+      "meanError": null
+    },
+    {
+      "engine": "js",
+      "rows": 100000,
+      "bins": 1024,
       "selectivity": 0.05,
       "buildMs": 0.22499990463256836,
       "updateMs": 0.2049999237060547,
@@ -163,165 +317,11 @@
     },
     {
       "engine": "duckdb",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.5,
-      "buildMs": 8.429999828338623,
-      "updateMs": 5.575000286102295,
-      "meanError": 0
-    },
-    {
-      "engine": "luma",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.5,
-      "buildMs": 13.320000171661377,
-      "meanError": 4.717218891433084e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.0299997329711914
-    },
-    {
-      "engine": "luma+readback",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.5,
-      "buildMs": 13.320000171661377,
-      "meanError": 4.717218891433084e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.299999713897705
-    },
-    {
-      "engine": "luma count-only",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.5,
-      "buildMs": 5.400000095367432,
-      "updateMs": 1.0799999237060547,
-      "meanError": null
-    },
-    {
-      "engine": "luma (subgroups)",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.5,
-      "buildMs": 13.930000305175781,
-      "meanError": 3.645953088452826e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.2799997329711914
-    },
-    {
-      "engine": "luma+readback (subgroups)",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.5,
-      "buildMs": 13.930000305175781,
-      "meanError": 3.645953088452826e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.3350000381469727
-    },
-    {
-      "engine": "luma count-only (subgroups)",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.5,
-      "buildMs": 6.03000020980835,
-      "updateMs": 0.9549999237060547,
-      "meanError": null
-    },
-    {
-      "engine": "js",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.5,
-      "buildMs": 1.130000114440918,
-      "updateMs": 1.0999999046325684,
-      "meanError": 0,
-      "note": "f64 reference"
-    },
-    {
-      "engine": "duckdb",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.05,
-      "buildMs": 6.305000305175781,
-      "updateMs": 4.650000095367432,
-      "meanError": 0
-    },
-    {
-      "engine": "luma",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.05,
-      "buildMs": 8.260000228881836,
-      "meanError": 1.6638388068514238e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.3050003051757812
-    },
-    {
-      "engine": "luma+readback",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.05,
-      "buildMs": 8.260000228881836,
-      "meanError": 1.6638388068514238e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.0450000762939453
-    },
-    {
-      "engine": "luma count-only",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.05,
-      "buildMs": 6.369999885559082,
-      "updateMs": 0.9199995994567871,
-      "meanError": null
-    },
-    {
-      "engine": "luma (subgroups)",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.05,
-      "buildMs": 7.789999961853027,
-      "meanError": 1.6638388068514238e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.0749998092651367
-    },
-    {
-      "engine": "luma+readback (subgroups)",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.05,
-      "buildMs": 7.789999961853027,
-      "meanError": 1.6638388068514238e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.054999828338623
-    },
-    {
-      "engine": "luma count-only (subgroups)",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.05,
-      "buildMs": 5.899999618530273,
-      "updateMs": 0.7949995994567871,
-      "meanError": null
-    },
-    {
-      "engine": "js",
-      "rows": 100000,
-      "bins": 1024,
-      "selectivity": 0.05,
-      "buildMs": 0.25,
-      "updateMs": 0.21000003814697266,
-      "meanError": 0,
-      "note": "f64 reference"
-    },
-    {
-      "engine": "duckdb",
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 30.005000114440918,
-      "updateMs": 28.139999866485596,
+      "buildMs": 20.240000009536743,
+      "updateMs": 19.664999961853027,
       "meanError": 0
     },
     {
@@ -329,28 +329,28 @@
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 77.74000024795532,
-      "meanError": 0.000005567167318527731,
-      "note": "means differ run to run",
-      "updateMs": 61.19000005722046
+      "buildMs": 21.53500008583069,
+      "meanError": 1.3279501187057772e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.269999980926514
     },
     {
       "engine": "luma+readback",
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 77.74000024795532,
-      "meanError": 0.000005567167318527731,
-      "note": "means differ run to run",
-      "updateMs": 120.40999984741211
+      "buildMs": 21.53500008583069,
+      "meanError": 1.3279501187057772e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 3.879999876022339
     },
     {
       "engine": "luma count-only",
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 9.1850004196167,
-      "updateMs": 1.6800003051757812,
+      "buildMs": 4.7250001430511475,
+      "updateMs": 2.0900001525878906,
       "meanError": null
     },
     {
@@ -358,28 +358,28 @@
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 254.55000019073486,
-      "meanError": 0.000003241970791929726,
-      "note": "means differ run to run",
-      "updateMs": 25.1850004196167
+      "buildMs": 20.049999952316284,
+      "meanError": 1.3279501187057772e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.1600000858306885
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 254.55000019073486,
-      "meanError": 0.000003241970791929726,
-      "note": "means differ run to run",
-      "updateMs": 24.625
+      "buildMs": 20.049999952316284,
+      "meanError": 1.3279501187057772e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.0950000286102295
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 6.965000152587891,
-      "updateMs": 2.5949997901916504,
+      "buildMs": 3.930000066757202,
+      "updateMs": 1.2950000762939453,
       "meanError": null
     },
     {
@@ -387,8 +387,8 @@
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 11.619999885559082,
-      "updateMs": 11.539999961853027,
+      "buildMs": 11.46500015258789,
+      "updateMs": 11.410000085830688,
       "meanError": 0,
       "note": "f64 reference"
     },
@@ -397,8 +397,8 @@
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 16.84499979019165,
-      "updateMs": 13.130000114440918,
+      "buildMs": 9.005000114440918,
+      "updateMs": 8.320000171661377,
       "meanError": 0
     },
     {
@@ -406,28 +406,28 @@
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 12.945000171661377,
-      "meanError": 0.0000017065362351846804,
-      "note": "means differ run to run",
-      "updateMs": 5.275000095367432
+      "buildMs": 7.0950000286102295,
+      "meanError": 1.095099885876699e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.049999952316284
     },
     {
       "engine": "luma+readback",
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 12.945000171661377,
-      "meanError": 0.0000017065362351846804,
-      "note": "means differ run to run",
-      "updateMs": 5.420000076293945
+      "buildMs": 7.0950000286102295,
+      "meanError": 1.095099885876699e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.265000104904175
     },
     {
       "engine": "luma count-only",
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 6.224999904632568,
-      "updateMs": 1.2400002479553223,
+      "buildMs": 4.369999885559082,
+      "updateMs": 1.5099999904632568,
       "meanError": null
     },
     {
@@ -435,28 +435,28 @@
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 13,
-      "meanError": 0.000002097753250770519,
-      "note": "means differ run to run",
-      "updateMs": 4.429999828338623
+      "buildMs": 5.7799999713897705,
+      "meanError": 1.095099885876699e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.2199997901916504
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 13,
-      "meanError": 0.000002097753250770519,
-      "note": "means differ run to run",
-      "updateMs": 4.335000038146973
+      "buildMs": 5.7799999713897705,
+      "meanError": 1.095099885876699e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.320000171661377
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 6.900000095367432,
-      "updateMs": 1.3400001525878906,
+      "buildMs": 3.984999895095825,
+      "updateMs": 1.2249999046325684,
       "meanError": null
     },
     {
@@ -464,7 +464,7 @@
       "rows": 1000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 2.2049999237060547,
+      "buildMs": 2.140000104904175,
       "updateMs": 2.114999771118164,
       "meanError": 0,
       "note": "f64 reference"
@@ -474,8 +474,8 @@
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 28.81500005722046,
-      "updateMs": 23.924999713897705,
+      "buildMs": 24.899999856948853,
+      "updateMs": 18.87999987602234,
       "meanError": 0
     },
     {
@@ -483,28 +483,28 @@
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 13.099999904632568,
-      "meanError": 0.0000011623014793132775,
-      "note": "means differ run to run",
-      "updateMs": 2.4449996948242188
+      "buildMs": 12.71999979019165,
+      "meanError": 1.8986397869877924e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.2850000858306885
     },
     {
       "engine": "luma+readback",
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 13.099999904632568,
-      "meanError": 0.0000011623014793132775,
-      "note": "means differ run to run",
-      "updateMs": 2.309999942779541
+      "buildMs": 12.71999979019165,
+      "meanError": 1.8986397869877924e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.125
     },
     {
       "engine": "luma count-only",
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 6.990000247955322,
-      "updateMs": 1.2549996376037598,
+      "buildMs": 5.5,
+      "updateMs": 2.184999942779541,
       "meanError": null
     },
     {
@@ -512,28 +512,28 @@
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 14,
-      "meanError": 0.0000011623014793132775,
-      "note": "means differ run to run",
-      "updateMs": 2.0300002098083496
+      "buildMs": 11.820000171661377,
+      "meanError": 1.8986397869877924e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.0250000953674316
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 14,
-      "meanError": 0.0000011623014793132775,
-      "note": "means differ run to run",
-      "updateMs": 2.0299997329711914
+      "buildMs": 11.820000171661377,
+      "meanError": 1.8986397869877924e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.059999942779541
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 6.570000171661377,
-      "updateMs": 1.3249998092651367,
+      "buildMs": 4.240000009536743,
+      "updateMs": 1.2400000095367432,
       "meanError": null
     },
     {
@@ -541,8 +541,8 @@
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 11.474999904632568,
-      "updateMs": 11.369999885559082,
+      "buildMs": 11.40499997138977,
+      "updateMs": 11.430000066757202,
       "meanError": 0,
       "note": "f64 reference"
     },
@@ -551,8 +551,8 @@
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 10.019999980926514,
-      "updateMs": 12.190000057220459,
+      "buildMs": 9.785000085830688,
+      "updateMs": 8.254999876022339,
       "meanError": 0
     },
     {
@@ -560,28 +560,28 @@
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 9.019999980926514,
-      "meanError": 3.9011115839735306e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.6100001335144043
+      "buildMs": 7.46999979019165,
+      "meanError": 1.6579584297334864e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.240000009536743
     },
     {
       "engine": "luma+readback",
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 9.019999980926514,
-      "meanError": 3.9011115839735306e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.6100001335144043
+      "buildMs": 7.46999979019165,
+      "meanError": 1.6579584297334864e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 1.940000057220459
     },
     {
       "engine": "luma count-only",
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 6.134999752044678,
-      "updateMs": 1.0949997901916504,
+      "buildMs": 4.059999942779541,
+      "updateMs": 1.255000114440918,
       "meanError": null
     },
     {
@@ -589,28 +589,28 @@
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 10.954999923706055,
-      "meanError": 3.9011115839735306e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.5500001907348633
+      "buildMs": 5.4649999141693115,
+      "meanError": 1.6579584297334864e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.134999990463257
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 10.954999923706055,
-      "meanError": 3.9011115839735306e-7,
-      "note": "means differ run to run",
-      "updateMs": 1.4099998474121094
+      "buildMs": 5.4649999141693115,
+      "meanError": 1.6579584297334864e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 2.2350001335144043
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 6.740000247955322,
-      "updateMs": 1.1100001335144043,
+      "buildMs": 3.8499999046325684,
+      "updateMs": 1.3050000667572021,
       "meanError": null
     },
     {
@@ -618,8 +618,8 @@
       "rows": 1000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 2.125,
-      "updateMs": 2.1349997520446777,
+      "buildMs": 2.1500000953674316,
+      "updateMs": 2.1050000190734863,
       "meanError": 0,
       "note": "f64 reference"
     },
@@ -628,8 +628,8 @@
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 95.69500017166138,
-      "updateMs": 97.07999992370605,
+      "buildMs": 71.86500000953674,
+      "updateMs": 68.66499996185303,
       "meanError": 0
     },
     {
@@ -637,28 +637,28 @@
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 227.9850001335144,
-      "meanError": 0.000010495150161949343,
-      "note": "means differ run to run",
-      "updateMs": 365.9650001525879
+      "buildMs": 30.93999981880188,
+      "meanError": 1.607936004853074e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.9700000286102295
     },
     {
       "engine": "luma+readback",
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 227.9850001335144,
-      "meanError": 0.000010495150161949343,
-      "note": "means differ run to run",
-      "updateMs": 328.835000038147
+      "buildMs": 30.93999981880188,
+      "meanError": 1.607936004853074e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.575000047683716
     },
     {
       "engine": "luma count-only",
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 10.490000247955322,
-      "updateMs": 2.9000000953674316,
+      "buildMs": 7.085000038146973,
+      "updateMs": 3.0850000381469727,
       "meanError": null
     },
     {
@@ -666,28 +666,28 @@
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 295.4199995994568,
-      "meanError": 0.000009622927089301304,
-      "note": "means differ run to run",
-      "updateMs": 54.864999771118164
+      "buildMs": 25.43499994277954,
+      "meanError": 1.607936004853074e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.994999885559082
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 295.4199995994568,
-      "meanError": 0.000009622927089301304,
-      "note": "means differ run to run",
-      "updateMs": 60.644999980926514
+      "buildMs": 25.43499994277954,
+      "meanError": 1.607936004853074e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.625
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 12.914999961853027,
-      "updateMs": 4.185000419616699,
+      "buildMs": 6.799999952316284,
+      "updateMs": 2.9850001335144043,
       "meanError": null
     },
     {
@@ -695,8 +695,8 @@
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.5,
-      "buildMs": 47.05500030517578,
-      "updateMs": 47.40500020980835,
+      "buildMs": 45.84500002861023,
+      "updateMs": 45.855000019073486,
       "meanError": 0,
       "note": "f64 reference"
     },
@@ -705,8 +705,8 @@
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 52.15000009536743,
-      "updateMs": 58.875,
+      "buildMs": 29.365000009536743,
+      "updateMs": 28.069999933242798,
       "meanError": 0
     },
     {
@@ -714,28 +714,28 @@
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 33.69000005722046,
-      "meanError": 0.000002807867185344112,
-      "note": "means differ run to run",
-      "updateMs": 11.50499963760376
+      "buildMs": 16.800000190734863,
+      "meanError": 1.8026554983804194e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.855000019073486
     },
     {
       "engine": "luma+readback",
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 33.69000005722046,
-      "meanError": 0.000002807867185344112,
-      "note": "means differ run to run",
-      "updateMs": 12.769999980926514
+      "buildMs": 16.800000190734863,
+      "meanError": 1.8026554983804194e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.65500020980835
     },
     {
       "engine": "luma count-only",
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 9.184999942779541,
-      "updateMs": 2.4749999046325684,
+      "buildMs": 6.8999998569488525,
+      "updateMs": 2.5400002002716064,
       "meanError": null
     },
     {
@@ -743,28 +743,28 @@
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 22.394999980926514,
-      "meanError": 0.0000028063162734445917,
-      "note": "means differ run to run",
-      "updateMs": 10.355000019073486
+      "buildMs": 10.950000047683716,
+      "meanError": 1.8026554983804194e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 5.0899999141693115
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 22.394999980926514,
-      "meanError": 0.0000028063162734445917,
-      "note": "means differ run to run",
-      "updateMs": 11.890000343322754
+      "buildMs": 10.950000047683716,
+      "meanError": 1.8026554983804194e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.539999961853027
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 12.039999961853027,
-      "updateMs": 2.4499998092651367,
+      "buildMs": 6.934999942779541,
+      "updateMs": 2.509999990463257,
       "meanError": null
     },
     {
@@ -772,8 +772,8 @@
       "rows": 4000000,
       "bins": 16,
       "selectivity": 0.05,
-      "buildMs": 8.885000228881836,
-      "updateMs": 8.990000247955322,
+      "buildMs": 8.52999997138977,
+      "updateMs": 8.539999961853027,
       "meanError": 0,
       "note": "f64 reference"
     },
@@ -782,8 +782,8 @@
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 101.24500036239624,
-      "updateMs": 102.10999965667725,
+      "buildMs": 73.37999987602234,
+      "updateMs": 71.68500018119812,
       "meanError": 0
     },
     {
@@ -791,28 +791,28 @@
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 26.25,
-      "meanError": 0.000002117031340966875,
-      "note": "means differ run to run",
-      "updateMs": 4.400000095367432
+      "buildMs": 21.81499981880188,
+      "meanError": 1.8763454022364965e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 5.065000057220459
     },
     {
       "engine": "luma+readback",
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 26.25,
-      "meanError": 0.000002117031340966875,
-      "note": "means differ run to run",
-      "updateMs": 4.375
+      "buildMs": 21.81499981880188,
+      "meanError": 1.8763454022364965e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.525000095367432
     },
     {
       "engine": "luma count-only",
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 9.394999980926514,
-      "updateMs": 2.5399999618530273,
+      "buildMs": 7.324999809265137,
+      "updateMs": 3.1600000858306885,
       "meanError": null
     },
     {
@@ -820,28 +820,28 @@
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 16.480000019073486,
-      "meanError": 0.000002049171466217008,
-      "note": "means differ run to run",
-      "updateMs": 4.190000057220459
+      "buildMs": 16.580000162124634,
+      "meanError": 1.8763454022364965e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 6.7149999141693115
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 16.480000019073486,
-      "meanError": 0.000002049171466217008,
-      "note": "means differ run to run",
-      "updateMs": 4.384999752044678
+      "buildMs": 16.580000162124634,
+      "meanError": 1.8763454022364965e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.730000019073486
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 11.420000076293945,
-      "updateMs": 2.4700002670288086,
+      "buildMs": 6.609999895095825,
+      "updateMs": 2.509999990463257,
       "meanError": null
     },
     {
@@ -849,8 +849,8 @@
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.5,
-      "buildMs": 46.019999980926514,
-      "updateMs": 46.71500015258789,
+      "buildMs": 45.69000005722046,
+      "updateMs": 45.639999866485596,
       "meanError": 0,
       "note": "f64 reference"
     },
@@ -859,8 +859,8 @@
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 53.519999980926514,
-      "updateMs": 45.984999656677246,
+      "buildMs": 35.90000009536743,
+      "updateMs": 27.710000038146973,
       "meanError": 0
     },
     {
@@ -868,28 +868,28 @@
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 12.429999828338623,
-      "meanError": 6.593616367208768e-7,
-      "note": "means differ run to run",
-      "updateMs": 3.510000228881836
+      "buildMs": 16.30999994277954,
+      "meanError": 1.7359257577607502e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.7850000858306885
     },
     {
       "engine": "luma+readback",
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 12.429999828338623,
-      "meanError": 6.593616367208768e-7,
-      "note": "means differ run to run",
-      "updateMs": 3.885000228881836
+      "buildMs": 16.30999994277954,
+      "meanError": 1.7359257577607502e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.4700000286102295
     },
     {
       "engine": "luma count-only",
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 10.680000305175781,
-      "updateMs": 2.6449999809265137,
+      "buildMs": 6.634999990463257,
+      "updateMs": 2.379999876022339,
       "meanError": null
     },
     {
@@ -897,28 +897,28 @@
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 14.525000095367432,
-      "meanError": 6.593616367208768e-7,
-      "note": "means differ run to run",
-      "updateMs": 3.9600000381469727
+      "buildMs": 9.825000047683716,
+      "meanError": 1.7359257577607502e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.3999998569488525
     },
     {
       "engine": "luma+readback (subgroups)",
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 14.525000095367432,
-      "meanError": 6.593616367208768e-7,
-      "note": "means differ run to run",
-      "updateMs": 3.885000228881836
+      "buildMs": 9.825000047683716,
+      "meanError": 1.7359257577607502e-7,
+      "note": "means repeat bit-for-bit",
+      "updateMs": 4.244999885559082
     },
     {
       "engine": "luma count-only (subgroups)",
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 11.860000133514404,
-      "updateMs": 2.5900001525878906,
+      "buildMs": 6.555000066757202,
+      "updateMs": 2.265000104904175,
       "meanError": null
     },
     {
@@ -926,8 +926,8 @@
       "rows": 4000000,
       "bins": 1024,
       "selectivity": 0.05,
-      "buildMs": 8.729999542236328,
-      "updateMs": 9.150000095367432,
+      "buildMs": 8.549999952316284,
+      "updateMs": 8.434999942779541,
       "meanError": 0,
       "note": "f64 reference"
     }

@@ -17,21 +17,21 @@ import { duck, gpuDevice, expectNoGpuError, readBufferU32 } from './harness.js';
  *                   is all a GPU-drawn histogram needs
  *   luma+readback   the same, then one mapAsync of both outputs — what an SVG/DOM chart needs
  *   luma count-only `count(*)` alone, GPU-resident. Counts accumulate in workgroup memory and
- *                   float sums do not, so the gap between this and `luma` is the CAS loop's cost
+ *                   float sums do not, so the gap between this and `luma` is the sum's cost
  *   js              a CPU loop over typed arrays, crossfilter-style
  *
  * The luma rows run twice: on a device without the `subgroups` feature, and, where the adapter
- * offers it, on one with it (`(subgroups)`). luma 9.4.2 coalesces equal keys across a subgroup
- * before touching an atomic, but only for ≤16 groups and only when the device enabled the
- * feature. A device that does not ask for it gets the global CAS loop at any group count.
+ * offers it, on one with it (`(subgroups)`). luma 9.4.2 needed them: it
+ * coalesced equal keys across a subgroup before touching an atomic, and without the feature
+ * every row went through a global CAS loop. 10.0.7 sums in two passes with no float atomics
+ * (luma.gl#3391), so the two should now match.
  *
  * The bin is computed once by DuckDB at load (`floor(...)::UINTEGER`). luma's group-by takes
  * only dense u32 keys so that it never sizes an output on the CPU; making the key dense is a
  * load-time job, not a per-tick one.
  *
- * Two bin counts, because without subgroups luma accumulates float sums with a global
- * compare-and-swap loop: 16 bins puts every row of a 4M table on 16 contended words, 1024
- * spreads them out.
+ * Two bin counts, because contention is what made 9.4.2 slow: 16 bins put every row of a 4M
+ * table on 16 contended words, 1024 spread them out. A regression would show at 16.
  *
  * Every engine's counts must equal a CPU reference exactly, and its means must agree to 1e-3
  * relative. The max error and whether luma repeats itself bit-for-bit are reported, since an

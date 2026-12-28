@@ -16,9 +16,10 @@ This repo does not replace deck.gl. It computes the attributes a deck layer draw
 position, color and radius, from a declarative graph. A planner decides whether DuckDB,
 generated JavaScript, or a WebGPU compute kernel produces each one. The output reaches deck
 either as typed arrays bound as binary attributes, which works today on WebGL2 and on a
-MapLibre basemap through `@deck.gl/mapbox`, or as luma.gl `Buffer`s a compute kernel wrote,
-bound with no readback. The compute half of that second path works on luma's WebGPU device.
-deck's WebGPU draw of those buffers is blocked by three deck/luma bugs.
+MapLibre basemap through `@deck.gl/maplibre`, or as luma.gl `Buffer`s a compute kernel wrote,
+bound with no readback. That second path runs on the app's own WebGPU device through luma 10's
+`attach()`, and deck draws the buffers as long as they are in its own layouts, which the planner
+emits.
 [docs/deck-and-luma.md](docs/deck-and-luma.md) shows each integration in code and lists
 suggested next changes and open research.
 
