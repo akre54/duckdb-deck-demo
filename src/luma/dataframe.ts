@@ -1,7 +1,7 @@
 /**
  * luma.gl's GPU Dataframe as a filter backend: our expression IR in, compacted row ids out.
  *
- * luma 9.4.2 ships `@luma.gl/experimental/gpu-dataframe`, a WebGPU executor that compiles a
+ * `@luma.gl/graph/gpu-dataframe` is a WebGPU executor that compiles a
  * predicate into a command graph producing three GPU-resident outputs: a 0/1 selection mask,
  * the *compacted* ids of the selected rows, and a per-batch selected count. The last two are
  * what our own GPU path lacks — a kernel-evaluated filter here can only write a discard mask,
@@ -15,23 +15,23 @@
  * `toLumaExpr` answering `null` is the capability test, in the same spirit as `enginesFor`.
  *
  * It runs over buffers we already own. A luma `Buffer` accepts an existing `GPUBuffer` as its
- * `handle`, and `WebGPUDevice` accepts an existing `GPUDevice`, so luma reads our attribute
+ * `handle`, and `attachLuma` wraps our existing `GPUDevice`, so luma reads our attribute
  * buffers in place — no second upload, no second device, and none of the default-limits
  * problem FINDINGS §5a hit when luma created the device itself.
  */
 
 import { Buffer as LumaBuffer, type CommandEncoder, type QuerySet } from '@luma.gl/core';
-import { WebGPUDevice } from '@luma.gl/webgpu';
+import { webgpuAdapter, type WebGPUDevice } from '@luma.gl/core/webgpu';
 import {
-  GPUCommandGraph,
+  GPUCommandGraph, GPUData, GPURecordBatch, GPUTable,
   type CompiledGPUCommandGraph, type GPUCommandGraphInspector, type GPUCommandGraphInspectorObservation,
-} from '@luma.gl/gpgpu/gpu-core';
-import { GPUData } from '@luma.gl/gpgpu/gpu-data';
-import { GPURecordBatch, GPUTable } from '@luma.gl/experimental/gpu-tables';
+  type GPUGraphDataView,
+} from '@luma.gl/graph/api';
 import {
   GPUDataFrame, column, literal, parameter, and, or, not,
-  type GPUExpression, type CompiledGPUDataFrameQuery, type GPUDataFrameQueryParameters,
-} from '@luma.gl/experimental/gpu-dataframe';
+  type GPUExpression, type GPUDataFrameQueryContribution, type GPUDataFrameQueryParameters,
+  type GPUDataFrameTableContribution,
+} from '@luma.gl/graph/gpu-dataframe';
 import type { Expr } from '@noodles.gl/planner';
 import type { CompactorFactory } from '../webgpu/compaction.js';
 
@@ -110,9 +110,8 @@ function lower(e: Expr, defaults: Record<string, number>): Lowered | null {
 export type LumaTopology = { kind: 'packed' } | { kind: 'batched'; rows: number };
 
 export interface LumaFilterProps {
-  device: GPUDevice;
-  /** Needed by luma's device wrapper for adapter info; any adapter of this device will do. */
-  adapter: GPUAdapter;
+  /** luma's wrapper over the device that owns `columns`, from `attachLuma`. */
+  luma: WebGPUDevice;
   /** One f32 column per name, `rows` long, already on the GPU. */
   columns: Record<string, GPUBuffer>;
   rows: number;
@@ -131,17 +130,17 @@ export class LumaFilter {
   readonly luma: WebGPUDevice;
   readonly batches: number;
   private readonly frame: GPUDataFrame;
-  private readonly query: CompiledGPUDataFrameQuery;
+  private readonly outputs: { rowIndices: GPUData[]; selectedCounts: GPUData[]; selectionMask: GPUData[] };
   private readonly runner: CommandGraphRunner;
   private readonly wrapped: LumaBuffer[] = [];
   private readonly batchData: GPURecordBatch[];
 
   constructor(props: LumaFilterProps) {
-    const { device, adapter, columns, rows, predicate, params = {}, topology = { kind: 'packed' }, inspector } = props;
+    const { luma, columns, rows, predicate, params = {}, topology = { kind: 'packed' }, inspector } = props;
     const expr = toLumaExpr(predicate, params);
     if (!expr) throw new Error('predicate has no luma GPU Dataframe form');
 
-    this.luma = lumaDeviceFor(device, adapter);
+    this.luma = luma;
     const step = topology.kind === 'packed' ? Math.max(1, rows) : topology.rows;
     const formatted = Object.fromEntries(Object.entries(columns).map(([name, buffer]) => [name, { buffer, format: 'float32' as const }]));
     const recordBatches = borrowColumns(this.luma, formatted, rows, step, this.wrapped);
@@ -150,8 +149,14 @@ export class LumaFilter {
 
     this.frame = new GPUDataFrame({ table: new GPUTable({ batches: recordBatches }), ownership: 'borrowed' });
     const graph = new GPUCommandGraph<GPUDataFrameQueryParameters>(this.luma, { id: graphId('noodles-luma-filter') });
-    this.query = this.frame.filter(expr).compile(graph);
-    this.runner = new CommandGraphRunner(this.luma, commandGraphOf(this.query), inspector);
+    graph.add(this.frame.query().filter(expr), { id: 'query' });
+    const { rowIndices, selectedCounts, selectionMask } = graph.getContribution<GPUDataFrameQueryContribution>('query');
+    this.outputs = {
+      rowIndices: rowIndices.data.map(outputData),
+      selectedCounts: selectedCounts.data.map(outputData),
+      selectionMask: selectionMask.data.map(outputData),
+    };
+    this.runner = new CommandGraphRunner(this.luma, graph.compile(), inspector);
   }
 
   /** The compiled command graph, for `describeCommandGraph` and the inspector. */
@@ -168,7 +173,6 @@ export class LumaFilter {
     this.runner.run(params);
   }
 
-  /** Compacted selected-row ids for batch `i` (u32, source-row numbering). */
   /**
    * luma's handles on this filter's buffers: the input columns as it reads them, and its outputs.
    * A graph that imports these (`importGPUData`) reads the same luma buffers, so
@@ -177,24 +181,28 @@ export class LumaFilter {
   data(batch = 0): { columns: Record<string, GPUData>; rowIndices: GPUData; selectedCount: GPUData; selectionMask: GPUData } {
     return {
       columns: this.batchData[batch].gpuData,
-      rowIndices: this.query.rowIndices.data[batch],
-      selectedCount: this.query.selectedCounts.data[batch],
-      selectionMask: this.query.selectionMask.data[batch],
+      rowIndices: this.outputs.rowIndices[batch],
+      selectedCount: this.outputs.selectedCounts[batch],
+      selectionMask: this.outputs.selectionMask[batch],
     };
   }
 
-  rowIndices(batch = 0): GPUBuffer {
-    return bufferOf(this.query.rowIndices.data[batch]);
+  /**
+   * Compacted selected-row ids for batch `i` (u32, source-row numbering). luma packs the
+   * outputs of contiguous batches into one buffer, so a batch's range can start past zero.
+   */
+  rowIndices(batch = 0): BufferRange {
+    return rangeOf(this.outputs.rowIndices[batch]);
   }
 
   /** One u32: how many rows batch `i` selected. Stays on the GPU. */
-  selectedCount(batch = 0): GPUBuffer {
-    return bufferOf(this.query.selectedCounts.data[batch]);
+  selectedCount(batch = 0): BufferRange {
+    return rangeOf(this.outputs.selectedCounts[batch]);
   }
 
   /** 0/1 u32 per source row, for comparison with our own discard mask. */
-  selectionMask(batch = 0): GPUBuffer {
-    return bufferOf(this.query.selectionMask.data[batch]);
+  selectionMask(batch = 0): BufferRange {
+    return rangeOf(this.outputs.selectionMask[batch]);
   }
 
   /**
@@ -202,12 +210,14 @@ export class LumaFilter {
    * so the draw that follows sizes itself without the CPU ever learning the count.
    */
   writeIndirectCount(encoder: GPUCommandEncoder, indirect: GPUBuffer, batch = 0): void {
-    encoder.copyBufferToBuffer(this.selectedCount(batch), 0, indirect, 4, 4);
+    const { buffer, byteOffset } = this.selectedCount(batch);
+    encoder.copyBufferToBuffer(buffer, byteOffset, indirect, 4, 4);
   }
 
   destroy(): void {
     this.runner.destroy();
-    this.query.destroy();
+    // Releases the query's outputs too: a compiled graph owns its contributions.
+    this.runner.graph.destroy();
     this.frame.destroy();
     // The wrappers borrow our buffers; luma's destroy would destroy the handle, so drop them
     // without calling it.
@@ -219,8 +229,8 @@ export class LumaFilter {
 export type LumaAggregate = 'count' | { sum: string } | { min: string } | { max: string } | { mean: string };
 
 export interface LumaGroupByProps {
-  device: GPUDevice;
-  adapter: GPUAdapter;
+  /** luma's wrapper over the device that owns the buffers, from `attachLuma`. */
+  luma: WebGPUDevice;
   /**
    * The group key: u32, dense in `[0, groupCount)`. luma's group-by only takes dense keys, so
    * it never has to size an output on the CPU; DuckDB makes a key dense at load time
@@ -250,17 +260,17 @@ export class LumaGroupBy {
   readonly luma: WebGPUDevice;
   readonly groupCount: number;
   private readonly frame: GPUDataFrame;
-  private readonly query: CompiledGPUDataFrameQuery;
+  private readonly table: GPUTable;
   private readonly runner: CommandGraphRunner;
   private readonly wrapped: LumaBuffer[] = [];
   private readonly batchData: GPURecordBatch[];
 
   constructor(props: LumaGroupByProps) {
-    const { device, adapter, key, groupCount, columns, rows, aggregates, predicate, params = {}, inspector } = props;
+    const { luma, key, groupCount, columns, rows, aggregates, predicate, params = {}, inspector } = props;
     const expr = predicate ? toLumaExpr(predicate, params) : null;
     if (predicate && !expr) throw new Error('predicate has no luma GPU Dataframe form');
 
-    this.luma = lumaDeviceFor(device, adapter);
+    this.luma = luma;
     this.groupCount = groupCount;
     const formatted: Record<string, ColumnRef> = { [key.name]: { buffer: key.buffer, format: 'uint32' } };
     for (const [name, buffer] of Object.entries(columns)) formatted[name] = { buffer, format: 'float32' };
@@ -271,13 +281,14 @@ export class LumaGroupBy {
     const graph = new GPUCommandGraph<GPUDataFrameQueryParameters>(this.luma, { id: graphId('noodles-luma-group-by') });
     // Column names are runtime strings here, so luma's schema-typed builders see `never`. LuSQL
     // crosses the same boundary the same way.
-    const base = (expr ? this.frame.filter(expr) : this.frame) as unknown as {
+    const base = (expr ? this.frame.query().filter(expr) : this.frame.query()) as unknown as {
       groupBy(key: string, options: { groupCount: number }): {
-        aggregate(definitions: Record<string, LumaAggregate>): { compile(g: typeof graph): CompiledGPUDataFrameQuery };
+        aggregate(definitions: Record<string, LumaAggregate>): Parameters<typeof graph.add>[0];
       };
     };
-    this.query = base.groupBy(key.name, { groupCount }).aggregate(aggregates).compile(graph);
-    this.runner = new CommandGraphRunner(this.luma, commandGraphOf(this.query), inspector);
+    graph.add(base.groupBy(key.name, { groupCount }).aggregate(aggregates), { id: 'query' });
+    this.table = graph.getContribution<GPUDataFrameTableContribution>('query').table;
+    this.runner = new CommandGraphRunner(this.luma, graph.compile(), inspector);
   }
 
   /** The compiled command graph, for `describeCommandGraph` and the inspector. */
@@ -290,21 +301,21 @@ export class LumaGroupBy {
     this.runner.run(params);
   }
 
-  /** One aggregate's `groupCount` values: u32 for `count`, f32 otherwise. */
   /** luma's handles on the input columns and on each aggregate's output, as `LumaFilter.data`. */
   data(): { columns: Record<string, GPUData>; outputs: Record<string, GPUData> } {
-    return { columns: this.batchData[0].gpuData, outputs: this.query.table.batches[0].gpuData as Record<string, GPUData> };
+    return { columns: this.batchData[0].gpuData, outputs: this.table.batches[0].gpuData };
   }
 
+  /** One aggregate's `groupCount` values: u32 for `count`, f32 otherwise. */
   output(name: string): GPUBuffer {
-    const data = this.query.table.batches[0].gpuData[name];
+    const data = this.table.batches[0].gpuData[name];
     if (!data) throw new Error(`no group-by output "${name}"`);
-    return bufferOf(data);
+    return rangeOf(data).buffer;
   }
 
   destroy(): void {
     this.runner.destroy();
-    this.query.destroy();
+    this.runner.graph.destroy();
     this.frame.destroy();
     this.wrapped.length = 0;
   }
@@ -373,14 +384,24 @@ export function graphId(prefix: string): string {
 }
 
 /**
- * The compiled command graph behind a GPU Dataframe query. luma keeps it in a private field
- * (9.4.2 and master as of 2026-10-16), so this is the one place that reaches in.
- * TODO(luma): use a public accessor on `CompiledGPUDataFrameQuery` once there is one.
+ * The storage behind one chunk of a query's output. A contribution publishes its selection as
+ * graph views, which name a buffer but do not hand it over: luma's intent is that a consumer
+ * joins the same graph. Our draw is a raw WebGPU pass outside it, so this reads the view's
+ * `defaultBuffer`, which luma marks internal (10.0.7), and is the one place that does.
+ * TODO(luma): use a public accessor for a contribution's physical outputs once there is one.
  */
-function commandGraphOf(query: CompiledGPUDataFrameQuery): CompiledGPUCommandGraph<GPUDataFrameQueryParameters> {
-  const graph = (query as unknown as { graph?: CompiledGPUCommandGraph<GPUDataFrameQueryParameters> }).graph;
-  if (!graph) throw new Error('this luma version does not keep a compiled query\'s graph in `graph`; commandGraphOf needs updating');
-  return graph;
+function outputData(view: GPUGraphDataView<'uint32'>): GPUData {
+  const buffer = view.buffer.defaultBuffer;
+  if (!buffer) throw new Error('this luma version does not keep a query output\'s buffer in `defaultBuffer`; outputData needs updating');
+  return new GPUData({
+    buffer: buffer as GPUData['buffer'], format: view.format, length: view.length, byteOffset: view.byteOffset, bufferOwnership: 'borrow',
+  });
+}
+
+/** A buffer and where in it the data starts. */
+export interface BufferRange {
+  buffer: GPUBuffer;
+  byteOffset: number;
 }
 
 type ColumnRef = { buffer: GPUBuffer; format: 'float32' | 'uint32' };
@@ -412,7 +433,7 @@ function borrowColumns(
     for (const [name, { buffer, format }] of Object.entries(buffers)) {
       // A view at a byte offset, not a copy. Storage bindings need 256-byte-aligned offsets,
       // which 2048 four-byte rows (8 KiB) satisfy.
-      gpuData[name] = new GPUData({ buffer, format, length, byteOffset: offset * 4, ownsBuffer: false });
+      gpuData[name] = new GPUData({ buffer, format, length, byteOffset: offset * 4, bufferOwnership: 'borrow' });
     }
     batches.push(new GPURecordBatch({
       gpuData,
@@ -424,39 +445,37 @@ function borrowColumns(
 }
 
 /**
- * One luma wrapper per `GPUDevice`. The wrapper installs an `uncapturederror` listener and
- * owns a command encoder, so building one per filter — a runtime recompiles after every
- * requery — would pile both up on the device.
+ * luma's wrapper over a `GPUDevice` the application created: same device, same limits, same
+ * buffers. luma keeps one wrapper per device, so calling this again returns the first. The
+ * device stays ours; destroying the wrapper does not destroy it.
+ *
+ * `'core'` because `requestDevice` without a feature level is a core device, and a browser with
+ * no compatibility mode does not say so in `device.features`; luma would assume the lesser one.
  */
-const wrappers = new WeakMap<GPUDevice, WebGPUDevice>();
-
-export function lumaDeviceFor(device: GPUDevice, adapter: GPUAdapter): WebGPUDevice {
-  let luma = wrappers.get(device);
-  if (!luma) {
-    // TODO(luma#3313): `WebGPUAdapter.attach()` is merged (v10.0.0-alpha.3, not in 9.4). Replace
-    // this constructor call with `attach()` once we can pin a release that has it.
-    // No `createCanvasContext`: this wrapper exists for compute, and the canvas stays ours.
-    luma = new WebGPUDevice({}, device, adapter, adapter.info);
-    wrappers.set(device, luma);
-  }
-  return luma;
+export function attachLuma(device: GPUDevice): Promise<WebGPUDevice> {
+  return webgpuAdapter.attach(device, { featureLevel: 'core' });
 }
 
 /**
- * The runtime's compaction engine: `new Runtime(gpu, sql, { compactor: lumaCompactor })`
- * lets the planner remove rows on the GPU (`TargetCaps.compaction`).
+ * The runtime's compaction engine: `new Runtime(gpu, sql, { compactor: await lumaCompactor(gpu.device) })`
+ * lets the planner remove rows on the GPU (`TargetCaps.compaction`). Attaching luma is
+ * asynchronous and compiling a compaction is not, which is why the factory is made up front.
  */
-export const lumaCompactor: CompactorFactory = (input) => {
-  const filter = new LumaFilter({ ...input, topology: { kind: 'packed' } });
-  return {
-    run: (params) => filter.run(params),
-    indices: filter.rowIndices(),
-    count: filter.selectedCount(),
-    destroy: () => filter.destroy(),
+export async function lumaCompactor(device: GPUDevice): Promise<CompactorFactory> {
+  const luma = await attachLuma(device);
+  return ({ columns, rows, predicate, params }) => {
+    // Packed, so there is one batch and both ranges start at zero, which `Compactor` assumes.
+    const filter = new LumaFilter({ luma, columns, rows, predicate, params, topology: { kind: 'packed' } });
+    return {
+      run: (values) => filter.run(values),
+      indices: filter.rowIndices().buffer,
+      count: filter.selectedCount().buffer,
+      destroy: () => filter.destroy(),
+    };
   };
-};
+}
 
-function bufferOf(data: GPUData): GPUBuffer {
+function rangeOf(data: GPUData): BufferRange {
   const buffer = data.buffer instanceof LumaBuffer ? data.buffer : data.buffer.buffer;
-  return (buffer as unknown as { handle: GPUBuffer }).handle;
+  return { buffer: (buffer as unknown as { handle: GPUBuffer }).handle, byteOffset: data.byteOffset };
 }

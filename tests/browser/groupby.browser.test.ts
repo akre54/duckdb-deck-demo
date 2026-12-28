@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import type { WebGPUDevice } from '@luma.gl/core/webgpu';
 import { commands } from '@vitest/browser/context';
 import { parseExpr } from '@noodles.gl/planner';
-import { LumaGroupBy } from '../../src/luma/index.js';
+import { LumaGroupBy, attachLuma } from '../../src/luma/index.js';
 import { duck, gpuDevice, expectNoGpuError, readBufferU32 } from './harness.js';
 
 /**
@@ -71,7 +72,7 @@ interface Bins {
 /** A device to run luma on, and the suffix its rows carry. */
 interface Target {
   device: GPUDevice;
-  adapter: GPUAdapter;
+  luma: WebGPUDevice;
   suffix: '' | ' (subgroups)';
 }
 
@@ -79,15 +80,15 @@ const targets: Target[] = [];
 const results: Row[] = [];
 
 beforeAll(async () => {
-  // luma's device wrapper wants an adapter for its info; any adapter of this device will do.
   const adapter = (await navigator.gpu.requestAdapter())!;
-  targets.push({ device: await gpuDevice(), adapter, suffix: '' });
+  const plain = await gpuDevice();
+  targets.push({ device: plain, luma: await attachLuma(plain), suffix: '' });
   if (adapter.features.has('subgroups')) {
     const device = await adapter.requestDevice({
       requiredFeatures: ['subgroups'],
       requiredLimits: { maxStorageBuffersPerShaderStage: adapter.limits.maxStorageBuffersPerShaderStage },
     });
-    targets.push({ device, adapter, suffix: ' (subgroups)' });
+    targets.push({ device, luma: await attachLuma(device), suffix: ' (subgroups)' });
   }
 });
 
@@ -219,7 +220,7 @@ async function readBins(device: GPUDevice, group: LumaGroupBy): Promise<Bins> {
   return { n: new Uint32Array(copy, 0, group.groupCount), m: new Float32Array(copy, bytes, group.groupCount) };
 }
 
-async function runLuma(src: Source, selectivity: number, { device, adapter, suffix }: Target): Promise<Row[]> {
+async function runLuma(src: Source, selectivity: number, { device, luma, suffix }: Target): Promise<Row[]> {
   const cs = cuts(selectivity);
   const buffers = upload(device, src);
   await device.queue.onSubmittedWorkDone();
@@ -227,7 +228,7 @@ async function runLuma(src: Source, selectivity: number, { device, adapter, suff
   let group!: LumaGroupBy;
   await expectNoGpuError(device, async () => {
     group = new LumaGroupBy({
-      device, adapter,
+      luma,
       key: { name: 'bin', buffer: buffers.bin },
       groupCount: src.bins,
       columns: { v: buffers.v },
@@ -281,13 +282,13 @@ async function runLuma(src: Source, selectivity: number, { device, adapter, suff
 }
 
 /** `count(*)` alone: isolates the float-sum accumulation from the rest of the graph. */
-async function runLumaCountOnly(src: Source, selectivity: number, { device, adapter, suffix }: Target): Promise<Row> {
+async function runLumaCountOnly(src: Source, selectivity: number, { device, luma, suffix }: Target): Promise<Row> {
   const cs = cuts(selectivity);
   const buffers = upload(device, src);
   await device.queue.onSubmittedWorkDone();
   const t0 = performance.now();
   const group = new LumaGroupBy({
-    device, adapter,
+    luma,
     key: { name: 'bin', buffer: buffers.bin },
     groupCount: src.bins,
     columns: { v: buffers.v },
@@ -366,7 +367,7 @@ describe('group-by engines agree, then race', () => {
     ];
     console.log(`\n${lines.join('\n')}\n`);
     if (PERF) {
-      const info = targets[0].adapter.info;
+      const info = targets[0].device.adapterInfo;
       await commands.writeFile('./__perf__/groupby.json', JSON.stringify({
         date: new Date().toISOString(),
         adapter: { vendor: info.vendor, architecture: info.architecture, description: info.description },

@@ -19,13 +19,13 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect, useMemo, useState } from 'react';
 import '@xyflow/react/dist/style.css';
-import { GPUCommandGraphInspector } from '@luma.gl/gpgpu/gpu-core';
+import { GPUCommandGraphInspector } from '@luma.gl/graph/api';
 import { parseExpr } from '@noodles.gl/planner';
 import { formatMetric, type GraphDescription, type NodePreview } from '@noodles.gl/graph-view';
 import { GraphView, NodeDetails, PreviewView } from '@noodles.gl/graph-view/react';
 import { dagreLayout, forceLayout } from '@noodles.gl/graph-view/layouts';
-import type { CompiledGPUCommandGraph } from '@luma.gl/gpgpu/gpu-core';
-import { LumaFilter, LumaGroupBy, describeCommandGraphs, previewCommandGraphsResource } from '../../src/luma/index.js';
+import type { CompiledGPUCommandGraph } from '@luma.gl/graph/api';
+import { LumaFilter, LumaGroupBy, attachLuma, describeCommandGraphs, previewCommandGraphsResource } from '../../src/luma/index.js';
 import { DensityGraph } from './density.js';
 import { HeatmapPipeline } from './heatmap.js';
 import { HistogramPipeline, CHART } from './histogram.js';
@@ -82,7 +82,8 @@ async function start(): Promise<{ queries: Query[]; inspector: GPUCommandGraphIn
   const buffers = { v: column('v', v), w: column('w', w), bin: column('bin', bin), bin64: column('bin64', bin64) };
 
   const inspector = new GPUCommandGraphInspector({ maxSamples: 120 });
-  const common = { device, adapter, rows: ROWS, params: { cut: 0.5 }, inspector };
+  const luma = await attachLuma(device);
+  const common = { luma, rows: ROWS, params: { cut: 0.5 }, inspector };
   const queries: Query[] = [
     {
       key: 'filter',
@@ -111,18 +112,18 @@ async function start(): Promise<{ queries: Query[]; inspector: GPUCommandGraphIn
     {
       key: 'density',
       label: 'density of (v, w) where v > cut, into a 256×256 texture',
-      graph: single(new DensityGraph({ device, adapter, v: buffers.v, w: buffers.w, rows: ROWS, inspector })),
+      graph: single(new DensityGraph({ luma, v: buffers.v, w: buffers.w, rows: ROWS, inspector })),
     },
     {
       key: 'heatmap',
       label: 'pipeline: filter, then splat, blur, colormap, points, composite',
-      graph: new HeatmapPipeline({ device, adapter, v: buffers.v, w: buffers.w, rows: ROWS, inspector }),
+      graph: new HeatmapPipeline({ luma, v: buffers.v, w: buffers.w, rows: ROWS, inspector }),
       output: HeatmapPipeline.output,
     },
     {
       key: 'histogram',
       label: 'pipeline: group-by, then bars, mean line, axes, chart',
-      graph: new HistogramPipeline({ device, adapter, v: buffers.v, w: buffers.w, bin: buffers.bin64, rows: ROWS, inspector }),
+      graph: new HistogramPipeline({ luma, v: buffers.v, w: buffers.w, bin: buffers.bin64, rows: ROWS, inspector }),
       output: HistogramPipeline.output,
     },
   ];

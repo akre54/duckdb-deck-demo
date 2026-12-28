@@ -23,12 +23,13 @@
  */
 
 import { Buffer as LumaBuffer, Texture } from '@luma.gl/core';
+import type { WebGPUDevice } from '@luma.gl/core/webgpu';
 import {
-  GPUCommandGraph, type CompiledGPUCommandGraph, type GPUCommandGraphInspector, type GraphTextureHandle,
-} from '@luma.gl/gpgpu/gpu-core';
+  GPUCommandGraph, type CompiledGPUCommandGraph, type GPUCommandGraphInspector, type GPUGraphTextureHandle,
+} from '@luma.gl/graph/api';
 import { parseExpr } from '@noodles.gl/planner';
 import { CommandGraphRunner, LumaFilter } from '../../src/luma/index.js';
-import { graphId, lumaDeviceFor } from '../../src/luma/dataframe.js';
+import { graphId } from '../../src/luma/dataframe.js';
 import { ADD, FULLSCREEN, OVER, computeKernel, renderKernel } from './passes.js';
 
 export const HEATMAP_SIZE = 512;
@@ -36,8 +37,7 @@ const N = HEATMAP_SIZE;
 type Params = Record<string, never>;
 
 export interface HeatmapProps {
-  device: GPUDevice;
-  adapter: GPUAdapter;
+  luma: WebGPUDevice;
   /** f32 columns, `rows` long: v in [0, 1) across, w in [0, 100) up. */
   v: GPUBuffer;
   w: GPUBuffer;
@@ -52,12 +52,11 @@ export class HeatmapPipeline {
   private readonly runner: CommandGraphRunner<Params>;
   private readonly targets: Texture[] = [];
 
-  constructor({ device, adapter, v, w, rows, inspector }: HeatmapProps) {
+  constructor({ luma, v, w, rows, inspector }: HeatmapProps) {
     this.filter = new LumaFilter({
-      device, adapter, columns: { v, w }, rows, predicate: parseExpr('v > {{cut}}'), params: { cut: 0.5 }, inspector,
+      luma, columns: { v, w }, rows, predicate: parseExpr('v > {{cut}}'), params: { cut: 0.5 }, inspector,
     });
     const data = this.filter.data();
-    const luma = lumaDeviceFor(device, adapter);
     const graph = new GPUCommandGraph<Params>(luma, { id: graphId('heatmap') });
 
     // The filter's buffers, imported as the views it exposes: same luma buffers, same formats.
@@ -68,7 +67,7 @@ export class HeatmapPipeline {
     // Two sets of indirect arguments: every selected row for the splat, every 64th for the points.
     const args = graph.createTransientBuffer({ id: 'draw args', byteLength: 32, usage: LumaBuffer.INDIRECT | LumaBuffer.STORAGE });
 
-    const target = (id: string, format: 'rgba16float' | 'rgba8unorm'): GraphTextureHandle => {
+    const target = (id: string, format: 'rgba16float' | 'rgba8unorm'): GPUGraphTextureHandle => {
       const descriptor = { id, format, width: N, height: N, usage: Texture.RENDER | Texture.SAMPLE | Texture.COPY_SRC };
       const texture = luma.createTexture(descriptor);
       this.targets.push(texture);
@@ -80,8 +79,8 @@ export class HeatmapPipeline {
     const heat = target('heat', 'rgba8unorm');
     const points = target('points', 'rgba8unorm');
     const frame = target(HeatmapPipeline.output, 'rgba8unorm');
-    const into = (t: GraphTextureHandle) => ({ colorAttachments: [graph.createTextureView(t)] });
-    const sampled = (t: GraphTextureHandle) => ({ texture: t, usage: 'sampled' as const });
+    const into = (t: GPUGraphTextureHandle) => ({ colorAttachments: [graph.createTextureView(t)] });
+    const sampled = (t: GPUGraphTextureHandle) => ({ texture: t, usage: 'sampled' as const });
     const full = { commandCount: 1, maximumInvocationCount: N * N };
 
     graph.addComputePass({

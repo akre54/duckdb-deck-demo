@@ -49,6 +49,9 @@ export class DeckPane {
   constructor(canvas: HTMLCanvasElement) {
     this.deck = new Deck<OrbitView>({
       canvas,
+      // deck 10 takes the best available backend, which is WebGPU where there is one. This pane
+      // is the WebGL2 path, so it says so.
+      deviceProps: { type: 'webgl' },
       views: new OrbitView({ id: 'orbit', orbitAxis: 'Y', fovy: 50, near: 0.01, far: 100 }),
       initialViewState: { target: [0, 0, 0], zoom: 0, rotationX: 30, rotationOrbit: 0 },
       // Driven from the shared OrbitCamera so both panes show the same thing.

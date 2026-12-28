@@ -11,7 +11,6 @@ import type { Expr } from '@noodles.gl/planner';
 
 export interface CompactorInput {
   device: GPUDevice;
-  adapter: GPUAdapter;
   /** The predicate's inputs: one f32 buffer per attribute, at least `rows` long. */
   columns: Record<string, GPUBuffer>;
   rows: number;

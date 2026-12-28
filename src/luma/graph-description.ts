@@ -16,7 +16,7 @@
  * write-after-write ordering, which luma also infers, is implied by the versions and not drawn.
  */
 
-import type { CompiledGPUCommandGraph, GPUCommandGraphInspectorGraphSnapshot } from '@luma.gl/gpgpu/gpu-core';
+import type { CompiledGPUCommandGraph, GPUCommandGraphInspectorGraphSnapshot } from '@luma.gl/graph/api';
 import type { GraphDescription, GraphEdge, GraphMetric, GraphNode } from '@noodles.gl/graph-view';
 import { texelBytes } from './graph-preview.js';
 

@@ -12,10 +12,10 @@
  */
 
 import { Buffer as LumaBuffer, Texture } from '@luma.gl/core';
-import type { WebGPUDevice } from '@luma.gl/webgpu';
-import { GPUCommandGraph, type CompiledGPUCommandGraph, type GPUCommandGraphInspector } from '@luma.gl/gpgpu/gpu-core';
+import type { WebGPUDevice } from '@luma.gl/core/webgpu';
+import { GPUCommandGraph, type CompiledGPUCommandGraph, type GPUCommandGraphInspector } from '@luma.gl/graph/api';
 import { CommandGraphRunner } from '../../src/luma/index.js';
-import { graphId, lumaDeviceFor } from '../../src/luma/dataframe.js';
+import { graphId } from '../../src/luma/dataframe.js';
 import { computeKernel } from './passes.js';
 
 export const DENSITY_SIZE = 256;
@@ -24,8 +24,7 @@ const N = DENSITY_SIZE;
 type Params = { cut: number };
 
 export interface DensityProps {
-  device: GPUDevice;
-  adapter: GPUAdapter;
+  luma: WebGPUDevice;
   /** f32 columns, `rows` long: v in [0, 1) across, w in [0, 100) up. */
   v: GPUBuffer;
   w: GPUBuffer;
@@ -37,8 +36,7 @@ export class DensityGraph {
   private readonly runner: CommandGraphRunner<Params>;
   private readonly uniforms: LumaBuffer;
 
-  constructor({ device, adapter, v, w, rows, inspector }: DensityProps) {
-    const luma = lumaDeviceFor(device, adapter);
+  constructor({ luma, v, w, rows, inspector }: DensityProps) {
     const graph = new GPUCommandGraph<Params>(luma, { id: graphId('density') });
     // Wrappers over the caller's buffers. Never destroyed: luma's destroy would destroy the handle.
     const borrow = (id: string, handle: GPUBuffer) =>

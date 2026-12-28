@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import type { WebGPUDevice } from '@luma.gl/core/webgpu';
 import { validateGraph, type GraphDescription, type NodePreview } from '@noodles.gl/graph-view';
-import { describeCommandGraphs, previewCommandGraphsResource } from '../../src/luma/index.js';
+import { attachLuma, describeCommandGraphs, previewCommandGraphsResource } from '../../src/luma/index.js';
 import { HeatmapPipeline, HEATMAP_SIZE } from '../../demo/graph/heatmap.js';
 import { HistogramPipeline, CHART } from '../../demo/graph/histogram.js';
 import { gpuDevice, storageBuffer, expectNoGpuError } from './harness.js';
@@ -16,14 +17,14 @@ import { gpuDevice, storageBuffer, expectNoGpuError } from './harness.js';
 
 const ROWS = 20_000;
 let device: GPUDevice;
-let adapter: GPUAdapter;
+let luma: WebGPUDevice;
 let v: GPUBuffer;
 let w: GPUBuffer;
 let bin: GPUBuffer;
 
 beforeAll(async () => {
   device = await gpuDevice();
-  adapter = (await navigator.gpu.requestAdapter())!;
+  luma = await attachLuma(device);
   const vs = new Float32Array(ROWS).map((_, i) => ((i * 7919) % ROWS) / ROWS);
   v = storageBuffer(device, vs, 'v');
   w = storageBuffer(device, vs.map((x) => 50 + 30 * Math.sin(x * Math.PI * 3)), 'w');
@@ -56,7 +57,7 @@ function lit(p: NodePreview | undefined, margin = 0): { left: number; right: num
 
 describe('render pipelines', () => {
   it('heatmap: the filter and the render passes draw as one graph, and every step can be read back', async () => {
-    const heatmap = new HeatmapPipeline({ device, adapter, v, w, rows: ROWS });
+    const heatmap = new HeatmapPipeline({ luma, v, w, rows: ROWS });
     await expectNoGpuError(device, async () => {
       heatmap.run({ cut: 0.5 });
       await device.queue.onSubmittedWorkDone();
@@ -88,7 +89,7 @@ describe('render pipelines', () => {
   });
 
   it('histogram: bars right of the cut only, from the group-by the chart graph imports', async () => {
-    const histogram = new HistogramPipeline({ device, adapter, v, w, bin, rows: ROWS });
+    const histogram = new HistogramPipeline({ luma, v, w, bin, rows: ROWS });
     await expectNoGpuError(device, async () => {
       histogram.run({ cut: 0.5 });
       await device.queue.onSubmittedWorkDone();

@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { GPUCommandGraphInspector } from '@luma.gl/gpgpu/gpu-core';
+import { GPUCommandGraphInspector } from '@luma.gl/graph/api';
+import type { WebGPUDevice } from '@luma.gl/core/webgpu';
 import { parseExpr } from '@noodles.gl/planner';
 import { validateGraph, collapseData, type GraphDescription } from '@noodles.gl/graph-view';
-import { LumaFilter, LumaGroupBy, describeCommandGraph, previewCommandGraphResource } from '../../src/luma/index.js';
+import { LumaFilter, LumaGroupBy, attachLuma, describeCommandGraph, previewCommandGraphResource } from '../../src/luma/index.js';
 import { DensityGraph, DENSITY_SIZE } from '../../demo/graph/density.js';
 import { gpuDevice, storageBuffer, expectNoGpuError } from './harness.js';
 
@@ -18,14 +19,13 @@ import { gpuDevice, storageBuffer, expectNoGpuError } from './harness.js';
 const ROWS = 20_000;
 
 let device: GPUDevice;
-let adapter: GPUAdapter;
+let luma: WebGPUDevice;
 let v: GPUBuffer;
 let bin: GPUBuffer;
 
 beforeAll(async () => {
   device = await gpuDevice();
-  // luma's device wrapper wants an adapter for its info; any adapter of this device will do.
-  adapter = (await navigator.gpu.requestAdapter())!;
+  luma = await attachLuma(device);
   const values = new Float32Array(ROWS).map((_, i) => (i % 100) / 100);
   v = storageBuffer(device, values, 'v');
   const keys = new Uint32Array(ROWS).map((_, i) => i % 8);
@@ -46,7 +46,7 @@ function downstream(d: GraphDescription, from: string): Set<string> {
 
 describe('describeCommandGraph', () => {
   it('describes a compiled filter: schedule, resources and data flow', async () => {
-    const filter = new LumaFilter({ device, adapter, columns: { v }, rows: ROWS, predicate: parseExpr('v > {{cut}}'), params: { cut: 0.5 } });
+    const filter = new LumaFilter({ luma, columns: { v }, rows: ROWS, predicate: parseExpr('v > {{cut}}'), params: { cut: 0.5 } });
     const d = describeCommandGraph(filter.commandGraph);
     expect(validateGraph(d)).toEqual([]);
 
@@ -85,11 +85,11 @@ describe('describeCommandGraph', () => {
     // Two filters on one inspector: they used to share the id `noodles-luma-filter`, and the
     // inspector replaced the first registration with the second, dropping its timings silently.
     const inspector = new GPUCommandGraphInspector();
-    const common = { device, adapter, columns: { v }, rows: ROWS, predicate: parseExpr('v > {{cut}}'), params: { cut: 0.5 }, inspector };
+    const common = { luma, columns: { v }, rows: ROWS, predicate: parseExpr('v > {{cut}}'), params: { cut: 0.5 }, inspector };
     const a = new LumaFilter(common);
     const b = new LumaFilter(common);
     const group = new LumaGroupBy({
-      device, adapter, key: { name: 'bin', buffer: bin }, groupCount: 8, columns: { v }, rows: ROWS,
+      luma, key: { name: 'bin', buffer: bin }, groupCount: 8, columns: { v }, rows: ROWS,
       aggregates: { n: 'count' }, inspector,
     });
     expect(new Set([a, b, group].map((q) => q.commandGraph.id)).size).toBe(3);
@@ -111,7 +111,7 @@ describe('describeCommandGraph', () => {
   });
 
   it('previews what a pass wrote: the mask as values, a texture as pixels', async () => {
-    const filter = new LumaFilter({ device, adapter, columns: { v }, rows: ROWS, predicate: parseExpr('v > {{cut}}'), params: { cut: 0.5 } });
+    const filter = new LumaFilter({ luma, columns: { v }, rows: ROWS, predicate: parseExpr('v > {{cut}}'), params: { cut: 0.5 } });
     filter.run({ cut: 0.5 });
     await device.queue.onSubmittedWorkDone();
     const d = describeCommandGraph(filter.commandGraph);
@@ -132,7 +132,7 @@ describe('describeCommandGraph', () => {
     filter.destroy();
 
     const w = storageBuffer(device, new Float32Array(ROWS).map((_, i) => (i % 50) * 2), 'w');
-    const density = new DensityGraph({ device, adapter, v, w, rows: ROWS });
+    const density = new DensityGraph({ luma, v, w, rows: ROWS });
     await expectNoGpuError(device, async () => {
       density.run({ cut: 0.5 });
       await device.queue.onSubmittedWorkDone();

@@ -16,7 +16,7 @@
  * Both are said in the preview's note rather than hidden.
  */
 
-import type { CompiledGPUCommandGraph } from '@luma.gl/gpgpu/gpu-core';
+import type { CompiledGPUCommandGraph } from '@luma.gl/graph/api';
 import type { GraphNode, NodePreview } from '@noodles.gl/graph-view';
 
 export interface PreviewOptions {

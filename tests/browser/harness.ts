@@ -87,6 +87,7 @@ export async function readBufferU32(
   device: GPUDevice,
   buffer: GPUBuffer,
   elements: number,
+  byteOffset = 0,
 ): Promise<Uint32Array> {
   const bytes = elements * 4;
   const staging = device.createBuffer({
@@ -94,7 +95,7 @@ export async function readBufferU32(
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   });
   const encoder = device.createCommandEncoder();
-  encoder.copyBufferToBuffer(buffer, 0, staging, 0, Math.max(4, bytes));
+  encoder.copyBufferToBuffer(buffer, byteOffset, staging, 0, Math.max(4, bytes));
   device.queue.submit([encoder.finish()]);
   await staging.mapAsync(GPUMapMode.READ);
   const out = new Uint32Array(staging.getMappedRange().slice(0, bytes));

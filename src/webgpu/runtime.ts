@@ -485,7 +485,6 @@ export class Runtime {
     for (const name of plan.compaction.reads) columns[name] = this.attributes.get(name).buffer;
     this.compactor = factory({
       device: this.gpu.device,
-      adapter: this.gpu.adapter,
       columns,
       rows: this.rows,
       predicate: plan.compaction.predicate,

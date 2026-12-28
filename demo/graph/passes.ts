@@ -13,12 +13,12 @@
  */
 
 import type { Device } from '@luma.gl/core';
-import type { WebGPUDevice } from '@luma.gl/webgpu';
+import type { WebGPUDevice } from '@luma.gl/core/webgpu';
 import type {
-  GPUCommandGraphEncodeContext, GraphBufferHandle, GraphDataView, GraphTextureHandle, GraphTextureView,
-} from '@luma.gl/gpgpu/gpu-core';
+  GPUCommandGraphEncodeContext, GPUGraphBufferHandle, GPUGraphDataView, GPUGraphTextureHandle, GPUGraphTextureView,
+} from '@luma.gl/graph/api';
 
-export type Bindable = GraphBufferHandle | GraphDataView | GraphTextureHandle | GraphTextureView;
+export type Bindable = GPUGraphBufferHandle | GPUGraphDataView | GPUGraphTextureHandle | GPUGraphTextureView;
 type Context<P> = GPUCommandGraphEncodeContext<P>;
 
 /** A resource as a bind-group entry, with the GPU object it resolved to for the cache key. */

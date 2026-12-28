@@ -6,7 +6,7 @@ import { Runtime } from '../../src/webgpu/runtime.js';
 import { AttributeSet } from '../../src/webgpu/attributes.js';
 import { OrbitCamera, VIEW_UNIFORM_SIZE } from '../../src/webgpu/camera.js';
 import { PointsPass } from '../../src/webgpu/passes/points.js';
-import { LumaFilter, lumaCompactor, toLumaExpr, type LumaTopology } from '../../src/luma/index.js';
+import { LumaFilter, attachLuma, lumaCompactor, toLumaExpr, type LumaTopology } from '../../src/luma/index.js';
 import { duck, readBufferU32, expectNoGpuError } from './harness.js';
 
 /**
@@ -136,7 +136,7 @@ function graph(rows: number, cut: number): Graph {
 
 async function runPlanner(src: Source, selectivity: number, policy: Policy, engine: Engine): Promise<Row> {
   const cs = cuts(selectivity);
-  const rt = new Runtime(gpu, await duck(), engine === 'cost+luma' ? { compactor: lumaCompactor } : {});
+  const rt = new Runtime(gpu, await duck(), engine === 'cost+luma' ? { compactor: await lumaCompactor(gpu.device) } : {});
   rt.registerSource('eng', relationSource('eng'));
   const g = graph(src.rows, cs[0]);
   await rt.loadSource(g);
@@ -232,12 +232,13 @@ async function timeFrames(draw: (pass: GPURenderPassEncoder) => void): Promise<n
 async function runLuma(src: Source, selectivity: number, topology: LumaTopology): Promise<Row> {
   const engine: Engine = topology.kind === 'packed' ? 'luma' : 'luma-batched';
   const cs = cuts(selectivity);
+  // Attached once per device and cached by luma, so it is not part of a filter's build.
+  const luma = await attachLuma(gpu.device);
   const t0 = performance.now();
   const attrs = new AttributeSet(gpu.device);
   uploadSource(attrs, src);
   const filter = new LumaFilter({
-    device: gpu.device,
-    adapter: gpu.adapter,
+    luma,
     columns: { v: attrs.get('v').buffer },
     rows: src.rows,
     predicate: parseExpr('v > {{cut}}'),
@@ -250,7 +251,7 @@ async function runLuma(src: Source, selectivity: number, topology: LumaTopology)
     usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST,
   });
   gpu.device.queue.writeBuffer(indirect, 0, new Uint32Array([6, 0, 0, 0]));
-  const pass = new PointsPass(gpu.device, gpu.format, attrs, { position: 'P' }, viewBuffer, filter.rowIndices());
+  const pass = new PointsPass(gpu.device, gpu.format, attrs, { position: 'P' }, viewBuffer, filter.rowIndices().buffer);
   pass.setStyle(1, 1, 0.5, 64);
   const packed = topology.kind === 'packed';
   const draw = (p: GPURenderPassEncoder) => pass.drawIndirect(p, indirect);
@@ -263,14 +264,17 @@ async function runLuma(src: Source, selectivity: number, topology: LumaTopology)
 
   const selected = async (): Promise<number> => {
     let n = 0;
-    for (let b = 0; b < filter.batches; b++) n += (await readBufferU32(gpu.device, filter.selectedCount(b), 1))[0];
+    for (let b = 0; b < filter.batches; b++) {
+      const { buffer, byteOffset } = filter.selectedCount(b);
+      n += (await readBufferU32(gpu.device, buffer, 1, byteOffset))[0];
+    }
     return n;
   };
   expect(await selected(), `${engine} count`).toBe(expected(src, cs[0]));
   if (packed) {
     // The ids themselves, not just how many: the first few must be rows that pass.
     const k = Math.min(64, expected(src, cs[0]));
-    const ids = await readBufferU32(gpu.device, filter.rowIndices(), k);
+    const ids = await readBufferU32(gpu.device, filter.rowIndices().buffer, k);
     for (const id of ids) expect(src.v[id]).toBeGreaterThan(cs[0]);
   }
 
@@ -396,7 +400,7 @@ describe('luma expression lowering', () => {
 describe('runtime compaction', () => {
   it('compacts, draws indirectly, and services the slider without re-running the kernel', async () => {
     const src = await makeSource(20_000);
-    const rt = new Runtime(gpu, await duck(), { compactor: lumaCompactor });
+    const rt = new Runtime(gpu, await duck(), { compactor: await lumaCompactor(gpu.device) });
     // Free compile, so a small table still plans a compaction and the route is exercised in
     // the default run rather than only in the perf sweep.
     rt.costs = { ...rt.costs, compactCompileMs: 0 };

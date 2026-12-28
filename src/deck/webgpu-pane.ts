@@ -5,14 +5,14 @@
  * The answer from the type definitions alone is yes, and it is available on the *installed*
  * version rather than some future one:
  *
- *   @deck.gl/core 9.4  BinaryAttribute = { value?: TypedArray; buffer?: Buffer }
+ *   @deck.gl/core 10  BinaryAttribute = { value?: TypedArray; buffer?: Buffer }
  *                      Deck props: device?: Device
- *   @luma.gl/core 9.4  Device.createComputePipeline(), Device.beginComputePass()
- *   @luma.gl/webgpu    webgpuAdapter, WebGPUDevice, WebGPUBuffer   (a deck 9.4 dependency)
+ *   @luma.gl/core 10  Device.createComputePipeline(), Device.beginComputePass()
+ *   @luma.gl/core/webgpu  webgpuAdapter.attach(), WebGPUDevice      (a deck 10 dependency)
  *
  * "The API exists" and "I ran it" are different claims, though, and the whole point of this
- * prototype is to make the second kind. So this module actually does it: it creates a luma
- * WebGPU device, allocates luma Buffers, runs the planner's generated WGSL through
+ * prototype is to make the second kind. So this module actually does it: it attaches luma to
+ * our WebGPU device, allocates luma Buffers, runs the planner's generated WGSL through
  * luma's compute pipeline, and hands the resulting buffers to a ScatterplotLayer.
  *
  * Whatever happens is reported through `status()` rather than thrown away — deck 9.4's
@@ -22,8 +22,8 @@
 
 import { Deck, OrbitView } from '@deck.gl/core';
 import { ScatterplotLayer } from '@deck.gl/layers';
-import { luma, Buffer as LumaBuffer, type Device, type ComputePipeline } from '@luma.gl/core';
-import { webgpuAdapter } from '@luma.gl/webgpu';
+import { Buffer as LumaBuffer, type Device, type ComputePipeline } from '@luma.gl/core';
+import { webgpuAdapter } from '@luma.gl/core/webgpu';
 
 import {
   WORKGROUP, materialize, buildRampLut, rowBytes, splitHiLo, withDerived, type PhysicalPlan, type ColumnUpload,
@@ -59,52 +59,43 @@ export class DeckWebgpuPane {
     detail: '',
   };
 
-  /** luma's own device. See `init` for why it is not our shared one. */
-  private gpuDevice?: GPUDevice;
   /** First uncaptured error from deck's drawing, which happens after `update` returns. */
   private firstRenderError?: string;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {}
+  /** `gpuDevice` is the application's device, the one the plan's limits came from. */
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly gpuDevice: GPUDevice) {}
 
   /**
-   * Create luma's WebGPU device and a Deck that shares it. Idempotent.
+   * Attach luma to the application's `GPUDevice` and create a Deck on it. Idempotent.
    *
-   * `featureLevel: 'max'` is what makes this device's limits match our own. luma 9.4's
-   * WebGPU adapter turns it into `requiredFeatures` = every adapter feature (so `subgroups`
-   * too, which luma's compute checks for) and `requiredLimits` = every adapter limit.
-   * Without it the device ran at WebGPU's defaults — 8 storage buffers per compute stage
-   * where the adapter offers 10 — and `targetCaps('deck-webgpu')` had to pin 8.
+   * One device for everything: deck's limits and features are the ones the planner read, and a
+   * buffer our runtime owns could be bound here without a copy. Before luma 10 `attach()` threw,
+   * so this pane had to create a second device and match its limits by hand (FINDINGS §5a).
    *
-   * It is still luma's own device, not ours: `WebGPUAdapter.attach()` throws "not
-   * implemented" in every 9.4 release (it landed in luma 10, FINDINGS §14). Both devices ask
-   * for a high-performance adapter, so the planner reads the limit off ours.
-   *
-   * TODO(luma#3313): `attach()` is merged and in luma v10.0.0-alpha.3. On a release that has it,
-   * attach our own `GPUDevice` here instead of creating a second one.
+   * luma keeps one wrapper per device, and only the first attach creates the canvas context
+   * deck draws to. If something else attached first (`lumaCompactor`, say), the wrapper has no
+   * canvas and deck would fail later with an assertion, so that is checked here.
    */
   async init(): Promise<void> {
     if (this.device) return;
     try {
-      this.device = await luma.createDevice({
-        type: 'webgpu',
-        adapters: [webgpuAdapter],
-        featureLevel: 'max',
+      const attached = await webgpuAdapter.attach(this.gpuDevice, {
+        featureLevel: 'core',
         createCanvasContext: { canvas: this.canvas },
       });
-      // The underlying GPUDevice, so validation can be checked with an error scope rather
-      // than inferred from luma's console output.
-      this.gpuDevice = (this.device as unknown as { handle: GPUDevice }).handle;
+      if (attached.canvasContext?.canvas !== this.canvas) {
+        throw new Error('luma was already attached to this GPUDevice without this canvas; create the deck pane first');
+      }
+      this.device = attached;
       // deck draws on later frames, outside any error scope this module could open, so a
       // render failure has to be caught here or it will be silently reported as success.
-      this.gpuDevice?.addEventListener('uncapturederror', (e) => {
+      this.gpuDevice.addEventListener('uncapturederror', (e) => {
         const msg = (e as GPUUncapturedErrorEvent).error.message;
         if (!this.firstRenderError) this.firstRenderError = msg;
       });
       this.status.device = 'ok';
       this.status.detail = `luma ${this.device.type} device`
-        + (this.gpuDevice
-          ? ` (${this.gpuDevice.limits.maxStorageBuffersPerShaderStage} storage buffers/stage)`
-          : '');
+        + ` (${this.gpuDevice.limits.maxStorageBuffersPerShaderStage} storage buffers/stage)`;
     } catch (err) {
       this.status.device = 'failed';
       this.status.detail = `luma WebGPU device unavailable: ${message(err)}`;
@@ -176,13 +167,13 @@ export class DeckWebgpuPane {
         // Verify, do not assume. luma reports WebGPU validation failures by logging them,
         // so a try/catch around the dispatch stays silent while the pipeline is invalid and
         // nothing is computed. An error scope on the underlying device gives a real answer.
-        this.gpuDevice?.pushErrorScope('validation');
+        this.gpuDevice.pushErrorScope('validation');
         const started = performance.now();
         this.dispatch(device, plan, kernel, params, rows);
         await device.submit?.();
-        await this.gpuDevice?.queue.onSubmittedWorkDone();
+        await this.gpuDevice.queue.onSubmittedWorkDone();
         this.status.computeMs = performance.now() - started;
-        const computeError = await this.gpuDevice?.popErrorScope();
+        const computeError = await this.gpuDevice.popErrorScope();
         if (computeError) {
           this.status.compute = 'failed';
           this.status.detail = `compute validation failed: ${computeError.message}`;
@@ -249,7 +240,7 @@ export class DeckWebgpuPane {
       // Two presented frames: deck builds its pipeline on the first and draws on the
       // second, and the interesting failures happen at draw time.
       await nextFrames(2);
-      await this.gpuDevice?.queue.onSubmittedWorkDone();
+      await this.gpuDevice.queue.onSubmittedWorkDone();
 
       this.status.render = this.firstRenderError ? 'failed' : 'ok';
       this.status.detail = this.firstRenderError
