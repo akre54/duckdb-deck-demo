@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-28T02:19:15.924Z",
+  "adapter": {
+    "vendor": "apple",
+    "architecture": "metal-3"
+  },
+  "results": [
+    {
+      "rows": 1000000,
+      "mode": "separate",
+      "arrowBatches": 489,
+      "gpuBatches": 489,
+      "uploadMs": 57.72000002861023,
+      "compileMs": 164.3600001335144,
+      "firstMs": 314.2999999523163,
+      "filterMs": 39.24000000953674,
+      "dispatches": 3424
+    },
+    {
+      "rows": 1000000,
+      "mode": "64k",
+      "arrowBatches": 489,
+      "gpuBatches": 16,
+      "uploadMs": 32.375,
+      "compileMs": 5.620000123977661,
+      "firstMs": 16.755000114440918,
+      "filterMs": 3.879999876022339,
+      "dispatches": 113
+    },
+    {
+      "rows": 1000000,
+      "mode": "packed",
+      "arrowBatches": 489,
+      "gpuBatches": 1,
+      "uploadMs": 25.015000104904175,
+      "compileMs": 1.1749999523162842,
+      "firstMs": 10.420000076293945,
+      "filterMs": 1.7599999904632568,
+      "dispatches": 10
+    },
+    {
+      "rows": 4000000,
+      "mode": "separate",
+      "arrowBatches": 1954,
+      "gpuBatches": 1954,
+      "uploadMs": 186.9649999141693,
+      "compileMs": 615.0250000953674,
+      "firstMs": 830.1050000190735,
+      "filterMs": 150.38000011444092,
+      "dispatches": 13677
+    },
+    {
+      "rows": 4000000,
+      "mode": "64k",
+      "arrowBatches": 1954,
+      "gpuBatches": 62,
+      "uploadMs": 105.52999997138977,
+      "compileMs": 13.075000047683716,
+      "firstMs": 37.704999923706055,
+      "filterMs": 11.200000047683716,
+      "dispatches": 435
+    },
+    {
+      "rows": 4000000,
+      "mode": "packed",
+      "arrowBatches": 1954,
+      "gpuBatches": 1,
+      "uploadMs": 102.25500011444092,
+      "compileMs": 1.2049999237060547,
+      "firstMs": 16.585000038146973,
+      "filterMs": 4.5249998569488525,
+      "dispatches": 10
+    }
+  ]
+}

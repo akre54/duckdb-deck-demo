@@ -6,9 +6,8 @@
  * accept a buffer the application allocated. Naming the input that way collapses what
  * looked like three separate integrations into one axis with two bits.
  *
- * The distinction that matters here is *not* deck vs not-deck. deck.gl 9.4 already ships
- * `@luma.gl/webgpu` (`webgpuAdapter`, `WebGPUDevice`) and `@luma.gl/gpgpu`, and
- * `@luma.gl/core`'s `Device` declares `createComputePipeline` and `beginComputePass`. So
+ * The distinction that matters here is *not* deck vs not-deck. deck.gl 10 already ships
+ * `@luma.gl/core/webgpu` (`webgpuAdapter`, `WebGPUDevice`), and `@luma.gl/core`'s `Device` declares `createComputePipeline` and `beginComputePass`. So
  * deck under a WebGPU device has the same capabilities as our own renderer; deck under
  * WebGL2 differs only by lacking compute.
  */
@@ -105,15 +104,12 @@ export function targetCaps(id: TargetId, device: DeviceLimits | undefined): Targ
         compute: true,
         appOwnedBuffers: true,
         gpuBudgetBytes: budget,
-        // This used to be pinned to the WebGPU default of 8: luma's device ran at default
-        // limits because nothing asked for more. `DeckWebgpuPane` now creates it with
-        // `featureLevel: 'max'`, which requests every adapter limit, so deck's device has
-        // the same limit as the device passed here. luma 9.4 still cannot attach deck to
-        // that device (no `attach()`), so the two are separate devices on the same adapter.
+        // `DeckWebgpuPane` attaches luma and deck to the device passed here, so its limit is
+        // deck's limit. This was pinned to the WebGPU default of 8 while deck had its own device.
         maxStorageBuffersPerStage: storageBuffers,
         compaction: false,
         fp64Positions: true,
-        note: 'luma webgpuAdapter: compute + app-owned buffers, device created at the adapter’s limits',
+        note: 'luma attached to the app’s GPUDevice: compute + app-owned buffers, one set of limits',
       };
     case 'deck-webgl2':
       return {

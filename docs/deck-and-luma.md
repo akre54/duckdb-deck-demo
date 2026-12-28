@@ -11,8 +11,8 @@ deck in one of two forms:
 - **Typed arrays**, handed to a layer as binary attributes. This works on every deck backend
   today, including WebGL2 and a MapLibre basemap.
 - **luma.gl `Buffer`s that a compute kernel wrote**, handed to a layer with no readback. This
-  needs luma's WebGPU device. The compute half works. deck's WebGPU draw of those buffers
-  is blocked by three deck/luma bugs, listed below.
+  needs luma's WebGPU device. deck draws them as long as they are in deck's own layouts, which
+  the planner emits for this target. Plain f32 buffers are still rejected, as listed below.
 
 luma.gl is the layer that makes the second form possible. It owns the `Device`, it can run
 the planner's WGSL through `createComputePipeline`, and a luma `Buffer` created with
@@ -24,7 +24,7 @@ the planner's WGSL through `createComputePipeline`, and a luma `Buffer` created 
 |---|---|---|---|---|
 | deck, WebGL2 | `src/deck/webgl2-pane.ts` | deck's own | generated JS loop | works |
 | deck on MapLibre | `src/deck/maplibre-pane.ts` | MapLibre's WebGL2 context | generated JS loop | works |
-| deck, WebGPU | `src/deck/webgpu-pane.ts` | luma WebGPU | WGSL compute into luma Buffers | compute works, draw fails |
+| deck, WebGPU | `src/deck/webgpu-pane.ts` | the app's, through luma `attach()` | WGSL compute into luma Buffers | works, in deck's layouts |
 
 All three take the same input: a `PhysicalPlan` from `@noodles.gl/planner`, the source
 columns, the current parameter values, and a row count.
@@ -52,8 +52,7 @@ plan(graph, schema, { caps: targetCaps('deck-webgpu', device) });   // compute, 
 On `deck-webgl2` the GPU stage disappears, and anything with no SQL form (such as `ramp()`)
 is placed on the CPU. On `deck-webgpu` the optimizer fits the fused kernel into the device's
 `maxStorageBuffersPerShaderStage` (8, the spec default, when no device is given). The pane
-creates luma's device with `featureLevel: 'max'`, so it has the adapter's limit, not the default
-(see bug 3 below).
+attaches deck to the same device you pass here, so the limit the planner reads is the one deck has.
 
 ## deck.gl with WebGL2
 
@@ -70,9 +69,10 @@ is the cost the WebGPU path removes.
 
 ## deck.gl on a MapLibre basemap
 
-The integration goes through `@deck.gl/mapbox`. Its `MapboxOverlay` is deck's adapter for
-both mapbox-gl and maplibre-gl. It is a map control, and it keeps deck's view in step with
-the map's camera. You create the map. The library never imports `maplibre-gl`.
+The integration goes through `@deck.gl/maplibre`. Its `MapLibreOverlay` is deck's adapter for
+maplibre-gl (deck 10 split it out, and `MapboxOverlay` now throws on a MapLibre map). It is a map
+control, and it keeps deck's view in step with the map's camera. You create the map. The library
+never imports `maplibre-gl`.
 
 ```ts
 import maplibregl from 'maplibre-gl';
@@ -102,31 +102,32 @@ In the inspector, pick `deck.gl + maplibre (basemap)` in the mode menu.
 ```ts
 import { DeckWebgpuPane } from '@noodles.gl/gpu-runtime/deck';
 
-const pane = new DeckWebgpuPane(canvas);
+const pane = new DeckWebgpuPane(canvas, gpuDevice);   // your GPUDevice
 await pane.update(physicalPlan, sourceUploads, params, rows);
 pane.status;   // { device, compute, render, sharedBuffers, detail }
 ```
 
-The pane creates a luma WebGPU device and a `Deck` that shares it. It uploads the source
+The pane attaches luma to your `GPUDevice` (`webgpuAdapter.attach()`, luma 10) and gives that
+device to a `Deck`. luma keeps one wrapper per device and only the first attach creates a canvas
+context, so create this pane before anything else attaches. It uploads the source
 columns into luma Buffers, runs the plan's kernel through luma's compute pipeline, and binds
 the output buffers as `data.attributes.getPosition = { buffer }`. No CPU work is done per
 attribute.
 
-The draw failed in deck 9.4 for three reasons. Points 1 and 2 are now handled by the
-buffer layouts the planner chooses for this target, and deck draws the kernel's buffers. [FINDINGS.md](../FINDINGS.md) §5a has the
-details:
+deck 10.0.0 still rejects the plain layouts a kernel would write, as 9.4 did
+([FINDINGS.md](../FINDINGS.md) §5a). The planner avoids both by choosing deck's layouts for this
+target:
 
 1. `ScatterplotLayer` expects fp64-encoded positions (a 24-byte stride). WGSL has no f64, and
-   `type: 'float32'` on the binary attribute does not override the layer. On the deck-webgpu
-   target the kernel now writes that layout itself, `[hi.xyz, lo.xyz]` per row, and deck
-   binds it as-is (FINDINGS §15c).
+   `type: 'float32'` on the binary attribute does not override the layer. The kernel writes that
+   layout itself, `[hi.xyz, lo.xyz]` per row, and deck binds it as-is (FINDINGS §15c).
+   Upstream: deck.gl#10776.
 2. A 3-component color becomes `unorm8x3`, which is not a valid WebGPU vertex format. A
-   kernel-written color avoids this: it is packed RGBA8, which binds as `unorm8x4`
-   (FINDINGS §15a).
-3. `luma.attachDevice()` is not implemented in luma 9.4, so deck cannot share an app-owned
-   device. The limits half is solved: `featureLevel: 'max'` makes luma's own device request
-   every adapter limit. `attach()` and a `requiredLimits` prop landed in luma 10
-   (FINDINGS §14).
+   kernel-written color is packed RGBA8 instead, which binds as `unorm8x4` (FINDINGS §15a).
+   Upstream: deck.gl#10753.
+
+`tests/browser/deck-layouts.browser.test.ts` checks each layout, and fails when deck starts
+accepting one.
 
 ## What deck keeps doing
 
@@ -139,11 +140,9 @@ attributes, not to own the render path.
 
 Do next, roughly in order of payoff:
 
-1. **Upstream the three deck/luma fixes.** Accept float32 positions on a `BinaryAttribute`.
-   Emit `unorm8x4` for colors. Adopt luma 10's `attach()` on the WebGPU adapter (merged, not in
-   any 9.4 release). These are what stand between the working compute path and pixels. As of
-   2026-10-08 the float32-position and `unorm8x4` fixes are open as deck.gl#10776 and #10753.
-   See FINDINGS §14.
+1. **Land the two deck fixes.** deck.gl#10753 (3-component colors) has two named cases left to
+   cover before re-review; deck.gl#10776 (float32 positions) needs narrowing to one input
+   contract. See FINDINGS §14.
 2. **Emit geographic positions from the planner.** Add a `project` mode that outputs lng/lat,
    or deck's common space, so the map path binds positions directly instead of inverting
    mercator on the CPU.

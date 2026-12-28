@@ -6,7 +6,7 @@
  * (`stats.nodeOrder`), per-node workload bounds (`preflight`) and timings (through
  * `GPUCommandGraphInspector`), but not what each node reads and writes. That lives in each node
  * definition's `resources`, which luma uses to infer dependencies and then keeps in a private
- * `compiledNodes` field (9.4.2 and master as of 2026-10-16). `resourceUsesOf` reads it there and
+ * `compiledNodes` field (still so in 10.0.7). `resourceUsesOf` reads it there and
  * is the only function here that touches luma internals; it is what a public topology accessor
  * on the compiled graph would replace.
  *
@@ -16,7 +16,7 @@
  * write-after-write ordering, which luma also infers, is implied by the versions and not drawn.
  */
 
-import type { CompiledGPUCommandGraph, GPUCommandGraphInspectorGraphSnapshot } from '@luma.gl/gpgpu/gpu-core';
+import type { CompiledGPUCommandGraph, GPUCommandGraphInspectorGraphSnapshot } from '@luma.gl/graph/api';
 import type { GraphDescription, GraphEdge, GraphMetric, GraphNode } from '@noodles.gl/graph-view';
 import { texelBytes } from './graph-preview.js';
 

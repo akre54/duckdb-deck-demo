@@ -272,7 +272,7 @@ describe('layer boundaries', () => {
     const violations: string[] = [];
     for (const file of LIB_FILES) {
       for (const specifier of importsOf(file)) {
-        if (specifier.includes('packages/') || specifier.includes('core/')) {
+        if (specifier.includes('packages/') || (specifier.startsWith('.') && specifier.includes('core/'))) {
           violations.push(`${file} -> ${specifier}`);
         }
       }

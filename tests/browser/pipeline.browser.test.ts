@@ -798,33 +798,31 @@ describe('source providers', () => {
     expect(caps.maxStorageBuffersPerStage)
       .toBe(gpu.device.limits.maxStorageBuffersPerShaderStage);
     expect(caps.gpuBudgetBytes).toBeGreaterThan(0);
-    // deck's luma device is created at the adapter's limits, so that target reads ours too.
+    // deck draws on this same device, so that target reads the same limit.
     expect(targetCaps('deck-webgpu', gpu.device).maxStorageBuffersPerStage)
       .toBe(gpu.device.limits.maxStorageBuffersPerShaderStage);
   });
 
-  it('deck’s luma device gets the same storage-buffer limit and subgroups as ours', async () => {
-    // `targetCaps('deck-webgpu', gpu.device)` plans against *our* device's limit, so the
-    // pane's own device has to really have it. Before `featureLevel: 'max'` it had 8.
+  it('deck draws on our own device, so its limits are the ones we planned against', async () => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 64;
     document.body.appendChild(canvas);
-    const pane = new DeckWebgpuPane(canvas);
+    const pane = new DeckWebgpuPane(canvas, gpu.device);
     await pane.init();
-    expect(pane.status.device).toBe('ok');
-    const deckDevice = (pane as unknown as { gpuDevice: GPUDevice }).gpuDevice;
-    expect(deckDevice.limits.maxStorageBuffersPerShaderStage)
-      .toBe(gpu.device.limits.maxStorageBuffersPerShaderStage);
-    // Not equal caps: `initGpu` caps buffer sizes at 512 MB and 'max' asks for everything, so
-    // deck's budget is the larger one. Planning against ours is the conservative direction.
-    expect(targetCaps('deck-webgpu', deckDevice).gpuBudgetBytes)
-      .toBeGreaterThanOrEqual(targetCaps('deck-webgpu', gpu.device).gpuBudgetBytes);
-    expect(deckDevice.features.has('subgroups')).toBe(gpu.device.features.has('subgroups'));
+    expect(pane.status.device, pane.status.detail).toBe('ok');
+    expect((pane as unknown as { device: { handle: GPUDevice } }).device.handle).toBe(gpu.device);
+    // deck starts its loop asynchronously and throws if the device goes away before it has.
+    for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+    // luma only borrows the device: destroying the pane must leave ours working.
+    pane.destroy();
+    const probe = gpu.device.createBuffer({ size: 4, usage: GPUBufferUsage.COPY_SRC });
+    await expectNoGpuError(gpu.device, async () => { await readBufferU32(gpu.device, probe, 1); });
+    probe.destroy();
     canvas.remove();
   });
 
   it('deck draws the kernel’s buffers: hilo positions and packed RGBA8 color', async () => {
-    // FINDINGS §5a's two layout blockers, removed from our side. deck 9.4 derives `unorm8x3`
+    // FINDINGS §5a's two layout blockers, removed from our side. deck derives `unorm8x3`
     // for a 3-component f32 color (not a WebGPU vertex format) and wants fp64 positions at a
     // 24-byte stride. The kernel now writes color as one RGBA8 u32 a row (`unorm8x4`), and on
     // the deck-webgpu target it writes position as `[hi.xyz, lo.xyz]`, deck's fp64 layout.
@@ -838,7 +836,7 @@ describe('source providers', () => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 64;
     document.body.appendChild(canvas);
-    const pane = new DeckWebgpuPane(canvas);
+    const pane = new DeckWebgpuPane(canvas, gpu.device);
     await pane.update(built.plan, local.sourceUploads, local.params(), built.rows);
     expect(pane.status, pane.status.detail).toMatchObject({ compute: 'ok', render: 'ok' });
     expect(pane.status.sharedBuffers).toEqual(expect.arrayContaining(['P', 'Cd', 'pscale']));

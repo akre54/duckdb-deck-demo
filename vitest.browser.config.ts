@@ -38,7 +38,15 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ['@duckdb/duckdb-wasm'],
+    // luma 10.0.7's gpu-dataframe modules import each other in a cycle that only evaluates when
+    // `gpu-data-frame` is entered first. Pre-bundled next to deck, which enters it through
+    // `graph/arrow`, a class extends one that is still undefined and the import throws.
+    // Served as native modules the order is right.
+    exclude: ['@duckdb/duckdb-wasm', '@luma.gl/graph'],
+    // One copy of luma's core for everything: `graph` is served as native modules and imports
+    // core by these paths. Found at runtime they would be bundled a second time, and luma's
+    // `instanceof` checks fail across two copies ("PipelineFactory(webgpu-device)").
+    include: ['@luma.gl/core', '@luma.gl/core/api', '@luma.gl/core/webgpu', '@luma.gl/core/_internal/texture-utils'],
   },
   worker: { format: 'es' },
   test: {

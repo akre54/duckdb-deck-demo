@@ -15,7 +15,7 @@
  * attribute upload and throw away the point of routing that parameter as `prop`.
  */
 
-import { MapboxOverlay } from '@deck.gl/mapbox';
+import { MapLibreOverlay } from '@deck.gl/maplibre';
 import type { Layer } from '@deck.gl/core';
 import { ScatterplotLayer, ArcLayer, PathLayer, ColumnLayer, TextLayer, SolidPolygonLayer } from '@deck.gl/layers';
 import { TripsLayer } from '@deck.gl/geo-layers';
@@ -57,14 +57,14 @@ type Binary = {
 };
 
 export class DeckProgramPane {
-  private readonly overlay: MapboxOverlay;
+  private readonly overlay: MapLibreOverlay;
   private readonly built = new WeakMap<LayerData, Binary>();
   private metricsValue: ProgramPaneMetrics = {
     layers: 0, instances: 0, rebuilt: 0, buildMs: 0, triangles: 0, triangulateMs: 0,
   };
 
   constructor(private readonly map: MapLike) {
-    this.overlay = new MapboxOverlay({ interleaved: false, layers: [] });
+    this.overlay = new MapLibreOverlay({ interleaved: false, layers: [] });
     map.addControl(this.overlay);
   }
 

@@ -146,6 +146,23 @@ are in `v10.0.0-alpha.3`. Neither is in a 9.4 release, so this repo (on 9.4.2) s
 workarounds. The fp64 and `unorm8x3` halves are still open: [deck.gl#10776](https://github.com/visgl/deck.gl/pull/10776)
 and [deck.gl#10753](https://github.com/visgl/deck.gl/pull/10753). §14 tracks all of it.
 
+*Update, 2026-12-27 (luma.gl 10.0.7, deck.gl 10.0.0):* point 3 is gone. `webgpuAdapter.attach()`
+wraps the app's own `GPUDevice`, so deck, luma and our runtime share one device and one set of
+limits, and the hand-built wrapper is deleted. Points 1 and 2 are unchanged: deck 10.0.0 rejects
+the same layouts as 9.4, with the same causes. `tests/browser/deck-layouts.browser.test.ts` binds
+each compute-written layout to a `ScatterplotLayer` and checks pixels as well as errors:
+
+| compute-written buffer | deck 9.4 | deck 10.0.0 |
+|---|---|---|
+| hi/lo position, packed RGBA8 color (what the planner emits) | drawn | drawn |
+| `float32x3` position, `type: 'float32'` | rejected, wants a 24-byte stride | same |
+| `float32x4` color | rejected, stride taken as 4 | same |
+| `float32x3` color | rejected, stride taken as 3 | same |
+| 8-bit color, 3 components | rejected, `unorm8x3` | same |
+
+So the layout workarounds stay until deck.gl#10776 and #10753 land. The rejections are asserted, so
+a deck release that fixes one fails that test.
+
 ---
 
 ## 6. A cost-based planner changes the answer, and the missing term was rendering
@@ -483,6 +500,36 @@ conditionals. `toLumaExpr` returning `null` is the capability test, like `engine
 a filter engine beside our kernels, not a replacement for them. In the planner's terms it is a
 fourth placement for `filter` nodes only.
 
+*Update, 2026-12-27: luma 10.0.7 fixes the batch cost.* Both versions ran on the same machine (Apple M4 Max, Metal-3) on 2026-12-27, in turn, three
+rounds each; every number is the median of three medians of 9. The machine was busy with other
+work throughout, so CPU rows run slower here than in the tables above. Compare columns, not
+tables.
+
+| 4M rows, filter only | luma 9.4.2 | luma 10.0.7 |
+|---|---:|---:|
+| 2048-row batches, sliced from one buffer, sel 0.5 | 146 ms | **3.85 ms** |
+| same, build (upload + compile + first run) | 4600 ms | **76 ms** |
+| one packed batch, sel 0.5 | 2.07 ms | 2.32 ms |
+| one packed batch, sel 0.05 | 1.83 ms | 2.23 ms |
+
+That is [luma.gl#3326](https://github.com/visgl/luma.gl/pull/3326): batches that sit next to each
+other in one buffer are fused into one dispatch. It cannot help batches that have a buffer each,
+which is what luma's own Arrow upload makes of a DuckDB result by default. `packBatches`
+([luma.gl#3337](https://github.com/visgl/luma.gl/pull/3337)) covers that case
+(`tests/browser/batches.browser.test.ts`, a DuckDB result of 1954 batches, 4M rows, sel 0.5, median
+of three runs):
+
+| `makeGPUAnalyticsTableFromArrowTable` | GPU batches | upload ms | compile ms | first run ms | filter ms |
+|---|---:|---:|---:|---:|---:|
+| default, one buffer per batch | 1954 | 178 | 609 | 808 | 150 |
+| `packBatches: { minBatchSize: 65536 }` | 62 | 105 | 12.4 | 37.7 | 11.1 |
+| `packBatches: true` | 1 | 102 | 1.20 | 16.6 | **4.52** |
+
+So DuckDB's batches are no longer a reason to avoid luma, but packing is opt-in: the default is
+still 33× slower than `packBatches: true`. Packing on upload is also faster than not packing. Per
+batch ids still need a draw call per batch, so a drawn filter wants one packed batch either way,
+and our chunked upload already makes one.
+
 ### 12a. Compaction as a planned placement
 
 It is now wired in, without the planner learning luma's name. Here is how the pieces fit:
@@ -512,6 +559,8 @@ Same sweep, the planner choosing freely (`cost+luma`) against the plan it chose 
 The planned path lands within about 10% of hand-driven luma at every size. The cost model's
 luma constants come from one machine (`DEFAULT_COSTS.compact*`). They are not calibrated at boot
 the way the kernel constants are. That is the next thing to fix before trusting the 90% cases.
+luma 10.0.7 does not move them: the packed filter costs the same within noise, and compile plus
+first run is 10–30 ms against the 25 ms the model assumes.
 
 Three smaller results from wiring it up:
 
@@ -582,6 +631,33 @@ and avoid it for low-cardinality keys.
 section describe luma 9.4.2 and stay true of it. They will not describe a release that contains
 #3391, so re-run `npm run perf:gpu` on that release before changing any planner constant.
 
+*Update, 2026-12-27: luma 10.0.7 has #3391, and it fixes both problems.* Both versions ran on the same machine (Apple M4 Max, Metal-3) on 2026-12-27, in turn, three
+rounds each; every number is the median of three medians of 9. The machine was busy with other
+work throughout, so CPU rows run slower here than in the tables above. Compare columns, not
+tables. The
+full 10.0.7 table is in `tests/browser/__perf__/groupby.md`.
+
+| 4M rows, sel 0.5, update ms | 16 bins: 9.4.2 | 16 bins: 10.0.7 | 1024 bins: 9.4.2 | 1024 bins: 10.0.7 |
+|---|---:|---:|---:|---:|
+| luma count + mean, no `subgroups` | 291 | **4.97** | 5.78 | 5.12 |
+| luma count + mean, `subgroups` | 62.4 | **5.09** | 4.06 | 6.06 |
+| luma + readback, no `subgroups` | 327 | **4.58** | 4.49 | 4.56 |
+| luma count only | 3.08 | 3.09 | 2.64 | 3.16 |
+| duckdb | 70.5 | 68.7 | 70.6 | 71.7 |
+| js loop | 45.8 | 45.7 | 45.7 | 45.7 |
+
+- **Few groups cost the same as many.** 16 bins went from 291 ms to 5 ms, from the slowest engine
+  to 9× faster than the JS loop. `subgroups` no longer matters for `sum` and `mean`.
+- **The means repeat bit for bit** in all 48 luma configurations, in all three rounds. On 9.4.2
+  they differed in all 48. The error against the f64 reference also fell, from 1.1e-5 to 1.6e-7
+  at 16 bins.
+- **Many groups with little contention got slightly slower.** 1M rows, 1024 bins, 5% kept went
+  from 2.7 to 3.9 ms, and 4M rows, 1024 bins with `subgroups` from 4.1 to between 4.7 and 6.1 ms.
+  That is the price of the second pass. It is small, but it is the case where 9.4.2 was at its best.
+
+"Avoid luma's `sum` for low-cardinality keys" was advice for 9.4.2. On 10.0.7 a planner can price
+the group-by by rows alone.
+
 **Readback is not the cost.** Mapping 2 × `groupCount` words back to JS adds nothing measurable
 at 1024 bins (4.38 vs 4.40 ms). So a DOM- or SVG-drawn histogram fed by a GPU group-by is viable.
 The worry that leaving the GPU erases the win does not hold for aggregate-sized outputs.
@@ -596,74 +672,57 @@ typed arrays. It does not argue against DuckDB, whose work in this pipeline is t
 binning and the dense keys. It argues that the per-tick engine should be anything but a
 requery.
 
-## 14. Upstream status: what is in flight, what to ask for, and in what order
+## 14. Upstream status: what landed, what is left, and in what order
 
-Most of the gaps in §5a, §12 and §13 are luma or deck work. Status as of 2026-10-08. Where each item
-stands now is in [docs/upstream.md](docs/upstream.md). Nothing here is in a 9.4
-release; `v10.0.0-alpha.3` (2026-10-04) is the only release carrying any of it.
+Most of the gaps in §5a, §12 and §13 were luma or deck work. Status as of 2026-12-27, on luma.gl
+10.0.7 and deck.gl 10.0.0. Per-item states are in [docs/upstream.md](docs/upstream.md).
 
-**Landed.**
+**Landed, and measured or used here.** Every luma item this repo asked for in a PR is in 10.0.7.
 
-| Gap | Where |
-|---|---|
-| §5a #3: `requiredLimits` | [luma.gl#3312](https://github.com/visgl/luma.gl/pull/3312), in `v10.0.0-alpha.3` |
-| §5a #3: `attach()` an app-created `GPUDevice` | [luma.gl#3313](https://github.com/visgl/luma.gl/pull/3313), in `v10.0.0-alpha.3`, v10 only (a 9.4 backport has been asked about, not decided) |
-| GPUVector-first deck layer family | [luma.gl#3169](https://github.com/visgl/luma.gl/pull/3169), merged 2026-10-02 |
-| Binders: empty batches, chunk byte offsets | [luma.gl#3338](https://github.com/visgl/luma.gl/pull/3338), in alpha.3 |
-| `Buffer` `byteOffset`; range-only readback | [luma.gl#3335](https://github.com/visgl/luma.gl/pull/3335), [#3330](https://github.com/visgl/luma.gl/pull/3330), cherry-picked to 9.4 as #3336 and #3386 |
+| Gap | PR | Result here |
+|---|---|---|
+| §5a #3: `attach()`, `requiredLimits` | [luma.gl#3313](https://github.com/visgl/luma.gl/pull/3313), [luma.gl#3312](https://github.com/visgl/luma.gl/pull/3312) | one device for our runtime, luma and deck |
+| §13: float `sum`/`mean` contend on few groups; nondeterministic | [luma.gl#3391](https://github.com/visgl/luma.gl/pull/3391) | 291 → 5 ms; repeats bit for bit |
+| §12: one dispatch per batch | [luma.gl#3326](https://github.com/visgl/luma.gl/pull/3326) | 146 → 3.9 ms for contiguous batches |
+| §12: a buffer per DuckDB batch | [luma.gl#3337](https://github.com/visgl/luma.gl/pull/3337) | 150 → 4.5 ms with `packBatches: true` |
+| §12a: indexed draw with a GPU-resident count | [luma.gl#3328](https://github.com/visgl/luma.gl/pull/3328) | not used yet; our draw is a raw WebGPU pass |
 
-**Open, awaiting maintainer review.** None of these depends on another.
+**Still open, all in deck.gl.**
 
 | Gap | PR | State |
 |---|---|---|
-| §13: float `sum`/`mean` contend on few groups; nondeterministic | [luma.gl#3391](https://github.com/visgl/luma.gl/pull/3391) | ibgreen reviewed 2026-10-05; three P2s answered the same day; awaiting re-review |
-| §12: one dispatch per batch (90 ms vs 1.6 ms) | [luma.gl#3326](https://github.com/visgl/luma.gl/pull/3326) fuses contiguous batches; [#3337](https://github.com/visgl/luma.gl/pull/3337) packs on upload | no review yet; #3326 merged with master 2026-10-08 |
-| §12a: indexed draw with a GPU-resident count | [luma.gl#3328](https://github.com/visgl/luma.gl/pull/3328) | no review yet |
-| Draw-call parity between WebGL and WebGPU | [luma.gl#3333](https://github.com/visgl/luma.gl/pull/3333) | ibgreen's one comment fixed; only the Coveralls aggregate is red |
-| Pipeline rebuild cost | [luma.gl#3302](https://github.com/visgl/luma.gl/pull/3302) | no review yet |
-| deck re-reading a buffer rewritten in place | [deck.gl#10779](https://github.com/visgl/deck.gl/pull/10779) | bot review only; may be rescoped to v9 (D3) |
-| §5a #1: external float64 buffers on WebGPU | [deck.gl#10776](https://github.com/visgl/deck.gl/pull/10776) | may be superseded by float32-relative-to-`coordinateOrigin` (D4) |
-| §5a #2: 3-component 8/16-bit attributes | [deck.gl#10753](https://github.com/visgl/deck.gl/pull/10753) | bot review only |
-| Per-pass GPU timing | [deck.gl#10778](https://github.com/visgl/deck.gl/pull/10778) | overlaps [#10279](https://github.com/visgl/deck.gl/pull/10279); heads-up comment posted, no reply |
+| §5a #2: 3-component 8/16-bit attributes | [deck.gl#10753](https://github.com/visgl/deck.gl/pull/10753) | ibgreen requested changes 2026-12-17; two layout cases left |
+| §5a #1: external float64 buffers on WebGPU | [deck.gl#10776](https://github.com/visgl/deck.gl/pull/10776) | ibgreen asked 2026-12-17 to narrow it to one input contract |
+| Per-pass GPU timing | [deck.gl#10778](https://github.com/visgl/deck.gl/pull/10778) | no maintainer review |
 
-**Posted and waiting for an answer.**
+**Still slow or awkward in the released versions.**
 
-- [luma.gl#2550](https://github.com/visgl/luma.gl/issues/2550) (v10 tracker), 2026-10-05: maps the
-  PRs onto the tranches and asks six questions, D1–D6. D1 (physical chunk layout) and D2 (one
-  selection type, mask or id list) gate #3326, #3337 and the deck RFC.
-- [deck.gl#10781](https://github.com/visgl/deck.gl/issues/10781), 2026-10-01: RFC for layers that
-  draw `ids[k]` with a GPU-resident instance count. Waiting on D2.
-- [deck.gl#10712](https://github.com/visgl/deck.gl/issues/10712) (v10 tracker), 2026-10-01: the
-  GPU-resident data path checklist.
-- [gpuweb#4894](https://github.com/gpuweb/gpuweb/issues/4894), 2026-10-08: §13 as a data point on
-  the f32 `atomicCompareExchangeWeak` polyfill. The WGSL committee's open question was whether
-  the polyfill is acceptable.
+1. deck's WebGPU path rejects plain `float32x3` positions and 3-component colors (§5a). Our
+   planner emits layouts that avoid both.
+2. luma's Arrow upload does not pack unless asked, and unpacked DuckDB batches cost 150 ms a
+   filter plus about 1.4 s to compile and first run (§12).
+3. `@luma.gl/graph/gpu-dataframe` has an import cycle that breaks when Vite pre-bundles it with
+   `@luma.gl/graph/arrow`. Our Vite configs exclude the package from pre-bundling.
+4. A filter's output buffers and a compiled graph's topology are still only reachable through
+   luma internals (`outputData` and `resourceUsesOf` in `src/luma`).
+5. `GPUExpression` still has no `floor`, `clamp`, `min`/`max`, `%` or `select`, so a dense group
+   key still has to come from DuckDB (D5).
 
-**Not asked for yet.**
+**What to do on our side.**
 
-- **More closed operators in `GPUExpression`** (`floor`, `clamp`, `min`/`max`, `%`, `select`, a
-  `u32` cast). Raised as D5, not filed as an issue. These are enough to derive a dense group key
-  on the GPU, which turns a bin-width change from a requery into a parameter. §12's other gap,
-  functions, has a workaround that needs nothing upstream: our kernel computes the predicate into
-  a 0/1 column, and luma filters on `col > 0.5`.
-- **D4 and D6** (float32 positions relative to `coordinateOrigin`; queryable autotune profiles).
-  Also only raised on #2550.
+1. **Price group-by in the planner** as a placement, following §12a: a capability, legality (dense
+   key) and a cost. #3391 makes this simpler, since the cost no longer depends on rows per group.
+2. **Finish deck.gl#10753, then #10776.** #10753 is closest: two named cases stand between it and a
+   re-review.
+3. **Write the deck side of [deck.gl#10781](https://github.com/visgl/deck.gl/issues/10781)** against
+   luma's new `GPURowSelection` (compacted row indices plus a GPU-resident count), which covers
+   what D2 asked.
+4. **File the import cycle and the output accessor** as luma issues.
 
-**What to do on our side while waiting.**
-
-1. **Price group-by in the planner** as a placement, following §12a: a capability, legality
-   (dense key) and a cost by rows per group. Keep the cost constants calibrated at startup rather
-   than hard-coded, because #3391 changes the few-group cost substantially.
-2. **When #3313 is in a release we can pin**, delete `lumaDeviceFor`'s `new WebGPUDevice(...)`
-   in `src/luma/dataframe.ts` and the second-device creation in `src/deck/webgpu-pane.ts`. Until
-   then both are marked `TODO(luma#3313)`. The pin would be `10.0.0-alpha.3` or later, or a 9.4.x
-   with a backport.
-3. **When #3391 is in a release,** re-run `npm run perf:gpu`, update §13 and the `AGENTS.md` trap.
-4. **When D2 is answered,** write the deck side of #10781 against the selection type chosen.
-
-**Open questions, none of them ours to answer.** What ibgreen decides on D1 and D2. Whether
-luma's GPU compute modules stay in luma (slide 24 of the 2026-10-08 OpenVis deck asks whether
-they should move out of vis.gl). How the WGSL committee reads the polyfill data point.
+**Open questions.** The luma v10 tracker (#2550) closed with D1–D6 unanswered; its successor,
+[luma.gl#4224](https://github.com/visgl/luma.gl/issues/4224), links them as open design work.
+[gpuweb#4894](https://github.com/gpuweb/gpuweb/issues/4894) on f32 atomics is still open, but it
+matters less here now that luma's sum does not use them.
 
 ## 15. Ideas taken from CesiumJS's buffer primitives
 
@@ -726,7 +785,7 @@ applies, and the optimizer and `emit` both call it.
   Float64Array, so deck's WebGL2 path does its own fp64 split.
 
 The result that matters most: **§5a's two layout blockers are now removed from our side.**
-On the deck-webgpu target, deck 9.4's WebGPU `ScatterplotLayer` draws a kernel-written
+On the deck-webgpu target, deck's WebGPU `ScatterplotLayer` draws a kernel-written
 position, color and radius with no WebGPU validation error and no readback (browser test "deck draws
 the kernel's buffers"). The test checks for errors across two frames; the inspector's side
 by side view shows the same points, colored, in both panes. The upstream fixes (deck.gl#10776, #10753) are still the right ones for other
@@ -786,14 +845,14 @@ Ranked by payoff per unit of risk. The first three are independent of any render
 4. **Make the expression IR the shared artifact and the SQL compiler a backend of it.** `sql-compiler/expression-to-sql.ts` is already the seed; add a WGSL backend beside it. Then retire `MapRangeOp`/`ColorRampOp` into `fit()`/`ramp()` templates — which is PR #491's own stated Phase 2, so the roadmaps already converge. The planner is a standalone package (`@noodles.gl/planner`, no runtime dependencies) precisely so this can be a dependency rather than a port.
 5. **Add a cost model before adding more operator types.** Statistics from one DuckDB query per source, constants calibrated at startup, and the exact two-boundary search. The rule-based version cannot distinguish a filter worth pushing from one that is not, and the difference was 3× the rows on screen. Budget for the render term — without it the model prefers discard masks.
 6. **Replace operator types with a `wrangle` node.** It needed no planner support, it subsumes scale/colorscale/project, and locals cost nothing. This is the cheapest large win in the list.
-7. **Keep deck.gl, and pass it app-owned luma Buffers** for the layer types that dominate — scatter and heatmap. The compute path works today; the three deck/luma fixes in §5a are what stand between that and pixels.
+7. **Keep deck.gl, and pass it app-owned luma Buffers** for the layer types that dominate — scatter and heatmap. The compute path works today, and deck draws the buffers when they are in its own layouts (§15c). The two open deck fixes in §5a are what stand between that and plain f32 buffers.
 8. Only if 1–7 land and the remaining bottleneck is deck itself, consider owning the render path. On this evidence that is not where the cost is.
 
 ## What this prototype does not prove
 
 Stated plainly, because the numbers above are easy to over-read.
 
-- **The frame times are not a deck.gl comparison.** deck.gl 9 renders through luma.gl's WebGL2 backend here; its WebGPU backend is experimental and is not what `npm install` gives you. `deck.redraw()` also only flags a redraw rather than drawing, and deck exposes no `onSubmittedWorkDone` equivalent, so its GPU time cannot be drained and timed from outside. The `gpu frame` column is a WebGPU number with no deck counterpart. The meaningful comparison is the CPU attribute column.
+- **The frame times are not a deck.gl comparison.** The deck pane renders through luma.gl's WebGL2 backend here (pinned, since deck 10 picks WebGPU by default). `deck.redraw()` also only flags a redraw rather than drawing, and deck exposes no `onSubmittedWorkDone` equivalent, so its GPU time cannot be drained and timed from outside. The `gpu frame` column is a WebGPU number with no deck counterpart. The meaningful comparison is the CPU attribute column.
 - `requestAnimationFrame` throttles hard in a hidden tab — an 8 ms frame reports as 640 ms. The sweep uses a drained-queue submit loop for exactly this reason; the live footer readout is only trustworthy with the tab visible.
 - Camera framing between the two panes is approximate: `OrbitView`'s `zoom` is log2 pixels-per-world-unit, not our `distance`.
 - One color ramp per graph (one LUT is bound per kernel). Two `colorscale` nodes with different ramps is a legitimate use case and is rejected with an error.

@@ -125,9 +125,8 @@ export class Inspector {
 
       <h2>read this before trusting the frame times</h2>
       <ul class="notes">
-        <li>deck.gl 9 renders through luma.gl's <b>WebGL2</b> backend. Its WebGPU backend is experimental and
-        is not what installing @deck.gl/core gives you — so the frame-time row compares two graphics APIs,
-        not two architectures. The CPU rows are the meaningful comparison.</li>
+        <li>This pane runs deck.gl on luma.gl's <b>WebGL2</b> backend, so the frame-time row compares two
+        graphics APIs, not two architectures. The CPU rows are the meaningful comparison.</li>
         <li>In <b>both</b> mode the two renderers share one GPU. Use a solo mode for timings.</li>
         <li>Both are forced to redraw every frame; otherwise deck's number would be the idle gap between
         on-demand redraws. Even so, the live readout is only meaningful with the tab visible —
@@ -182,13 +181,12 @@ export class Inspector {
         <li>The WebGL2 comparison pays a full CPU attribute rebuild per parameter change because deck cannot
         read a buffer a kernel wrote. Here the same graph's kernel writes luma <code>Buffer</code>s and deck
         binds them, so that cost is <b>zero</b> — no readback, no fork of deck.</li>
-        <li>Available on the installed versions, not a future release: <code>@luma.gl/webgpu</code>
-        (<code>webgpuAdapter</code>) and <code>@luma.gl/gpgpu</code> ship as deck.gl 9.4 dependencies, and
+        <li>Available on the installed versions, not a future release: <code>webgpuAdapter.attach()</code> in
+        <code>@luma.gl/core/webgpu</code> wraps this app's own <code>GPUDevice</code>, and
         <code>Device.createComputePipeline</code> / <code>beginComputePass</code> are in
         <code>@luma.gl/core</code>.</li>
-        <li>deck.gl 9.4's WebGPU <i>render</i> path is still experimental, which is why the compute row and the
-        render row are reported separately above. A compute success with a render failure would still settle the
-        architectural question.</li>
+        <li>The compute row and the render row are reported separately because deck draws later, outside the
+        call that ran the kernel, and either half can fail alone.</li>
       </ul>
 
       <h2>the kernel deck is running</h2>

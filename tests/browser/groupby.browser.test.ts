@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import type { WebGPUDevice } from '@luma.gl/core/webgpu';
 import { commands } from '@vitest/browser/context';
 import { parseExpr } from '@noodles.gl/planner';
-import { LumaGroupBy } from '../../src/luma/index.js';
+import { LumaGroupBy, attachLuma } from '../../src/luma/index.js';
 import { duck, gpuDevice, expectNoGpuError, readBufferU32 } from './harness.js';
 
 /**
@@ -16,21 +17,21 @@ import { duck, gpuDevice, expectNoGpuError, readBufferU32 } from './harness.js';
  *                   is all a GPU-drawn histogram needs
  *   luma+readback   the same, then one mapAsync of both outputs — what an SVG/DOM chart needs
  *   luma count-only `count(*)` alone, GPU-resident. Counts accumulate in workgroup memory and
- *                   float sums do not, so the gap between this and `luma` is the CAS loop's cost
+ *                   float sums do not, so the gap between this and `luma` is the sum's cost
  *   js              a CPU loop over typed arrays, crossfilter-style
  *
  * The luma rows run twice: on a device without the `subgroups` feature, and, where the adapter
- * offers it, on one with it (`(subgroups)`). luma 9.4.2 coalesces equal keys across a subgroup
- * before touching an atomic, but only for ≤16 groups and only when the device enabled the
- * feature. A device that does not ask for it gets the global CAS loop at any group count.
+ * offers it, on one with it (`(subgroups)`). luma 9.4.2 needed them: it
+ * coalesced equal keys across a subgroup before touching an atomic, and without the feature
+ * every row went through a global CAS loop. 10.0.7 sums in two passes with no float atomics
+ * (luma.gl#3391), so the two should now match.
  *
  * The bin is computed once by DuckDB at load (`floor(...)::UINTEGER`). luma's group-by takes
  * only dense u32 keys so that it never sizes an output on the CPU; making the key dense is a
  * load-time job, not a per-tick one.
  *
- * Two bin counts, because without subgroups luma accumulates float sums with a global
- * compare-and-swap loop: 16 bins puts every row of a 4M table on 16 contended words, 1024
- * spreads them out.
+ * Two bin counts, because contention is what made 9.4.2 slow: 16 bins put every row of a 4M
+ * table on 16 contended words, 1024 spread them out. A regression would show at 16.
  *
  * Every engine's counts must equal a CPU reference exactly, and its means must agree to 1e-3
  * relative. The max error and whether luma repeats itself bit-for-bit are reported, since an
@@ -71,7 +72,7 @@ interface Bins {
 /** A device to run luma on, and the suffix its rows carry. */
 interface Target {
   device: GPUDevice;
-  adapter: GPUAdapter;
+  luma: WebGPUDevice;
   suffix: '' | ' (subgroups)';
 }
 
@@ -79,15 +80,15 @@ const targets: Target[] = [];
 const results: Row[] = [];
 
 beforeAll(async () => {
-  // luma's device wrapper wants an adapter for its info; any adapter of this device will do.
   const adapter = (await navigator.gpu.requestAdapter())!;
-  targets.push({ device: await gpuDevice(), adapter, suffix: '' });
+  const plain = await gpuDevice();
+  targets.push({ device: plain, luma: await attachLuma(plain), suffix: '' });
   if (adapter.features.has('subgroups')) {
     const device = await adapter.requestDevice({
       requiredFeatures: ['subgroups'],
       requiredLimits: { maxStorageBuffersPerShaderStage: adapter.limits.maxStorageBuffersPerShaderStage },
     });
-    targets.push({ device, adapter, suffix: ' (subgroups)' });
+    targets.push({ device, luma: await attachLuma(device), suffix: ' (subgroups)' });
   }
 });
 
@@ -219,7 +220,7 @@ async function readBins(device: GPUDevice, group: LumaGroupBy): Promise<Bins> {
   return { n: new Uint32Array(copy, 0, group.groupCount), m: new Float32Array(copy, bytes, group.groupCount) };
 }
 
-async function runLuma(src: Source, selectivity: number, { device, adapter, suffix }: Target): Promise<Row[]> {
+async function runLuma(src: Source, selectivity: number, { device, luma, suffix }: Target): Promise<Row[]> {
   const cs = cuts(selectivity);
   const buffers = upload(device, src);
   await device.queue.onSubmittedWorkDone();
@@ -227,7 +228,7 @@ async function runLuma(src: Source, selectivity: number, { device, adapter, suff
   let group!: LumaGroupBy;
   await expectNoGpuError(device, async () => {
     group = new LumaGroupBy({
-      device, adapter,
+      luma,
       key: { name: 'bin', buffer: buffers.bin },
       groupCount: src.bins,
       columns: { v: buffers.v },
@@ -281,13 +282,13 @@ async function runLuma(src: Source, selectivity: number, { device, adapter, suff
 }
 
 /** `count(*)` alone: isolates the float-sum accumulation from the rest of the graph. */
-async function runLumaCountOnly(src: Source, selectivity: number, { device, adapter, suffix }: Target): Promise<Row> {
+async function runLumaCountOnly(src: Source, selectivity: number, { device, luma, suffix }: Target): Promise<Row> {
   const cs = cuts(selectivity);
   const buffers = upload(device, src);
   await device.queue.onSubmittedWorkDone();
   const t0 = performance.now();
   const group = new LumaGroupBy({
-    device, adapter,
+    luma,
     key: { name: 'bin', buffer: buffers.bin },
     groupCount: src.bins,
     columns: { v: buffers.v },
@@ -366,7 +367,7 @@ describe('group-by engines agree, then race', () => {
     ];
     console.log(`\n${lines.join('\n')}\n`);
     if (PERF) {
-      const info = targets[0].adapter.info;
+      const info = targets[0].device.adapterInfo;
       await commands.writeFile('./__perf__/groupby.json', JSON.stringify({
         date: new Date().toISOString(),
         adapter: { vendor: info.vendor, architecture: info.architecture, description: info.description },

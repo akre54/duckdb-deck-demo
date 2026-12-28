@@ -1,11 +1,11 @@
 /**
  * A plan rendered as a deck.gl layer on a MapLibre basemap.
  *
- * The integration goes through `@deck.gl/mapbox`'s `MapboxOverlay`, which is deck's own
- * adapter for both mapbox-gl and maplibre-gl: it is an `IControl` the map owns, and it keeps
- * deck's `MapView` in lockstep with the map's camera. That is why this module takes a map
- * the caller created rather than creating one — the application owns the basemap, its
- * style and its controls, and `maplibre-gl` never becomes an import of this library.
+ * The integration goes through `@deck.gl/maplibre`'s `MapLibreOverlay`, which is deck's own
+ * adapter for maplibre-gl (deck 10 split it from the mapbox-gl one, whose `MapboxOverlay` throws
+ * on a MapLibre map): it is an `IControl` the map owns, and it keeps deck's `MapView` in
+ * lockstep with the map's camera. That is why this module takes a map the caller created
+ * rather than creating one: the application owns the basemap, its style and its controls, and `maplibre-gl` never becomes an import of this library.
  *
  * The attribute path is the WebGL2 one: MapLibre renders through WebGL2, so there is no
  * compute stage to write buffers, and the plan's GPU stage is evaluated by the generated JS
@@ -13,19 +13,19 @@
  * are geographic here, not the orbit camera's normalized world.
  */
 
-import { MapboxOverlay } from '@deck.gl/mapbox';
+import { MapLibreOverlay } from '@deck.gl/maplibre';
 import { ScatterplotLayer } from '@deck.gl/layers';
 
 import { evaluateStage, toUint8Color, joinHiLo, type PhysicalPlan, type ColumnUpload } from '@noodles.gl/planner';
 import type { DeckMetrics } from './webgl2-pane.js';
 
 /**
- * The slice of a maplibre-gl (or mapbox-gl) `Map` this pane touches. Structural, so the
- * library does not depend on either package's types.
+ * The slice of a maplibre-gl `Map` this pane touches. Structural, so the
+ * library does not depend on that package's types.
  */
 export interface MapLike {
-  addControl(control: MapboxOverlay): unknown;
-  removeControl(control: MapboxOverlay): unknown;
+  addControl(control: MapLibreOverlay): unknown;
+  removeControl(control: MapLibreOverlay): unknown;
 }
 
 export interface DeckMaplibreOptions {
@@ -49,7 +49,7 @@ export interface DeckMaplibreOptions {
 }
 
 export class DeckMaplibrePane {
-  private readonly overlay: MapboxOverlay;
+  private readonly overlay: MapLibreOverlay;
   private readonly coordinates: NonNullable<DeckMaplibreOptions['coordinates']>;
   private metricsValue: DeckMetrics = {
     rows: 0, materializeMs: 0, evalMs: 0, packMs: 0, bytes: 0, frameMs: 0, code: '',
@@ -58,7 +58,7 @@ export class DeckMaplibrePane {
 
   constructor(private readonly map: MapLike, options: DeckMaplibreOptions = {}) {
     this.coordinates = options.coordinates ?? 'lnglat';
-    this.overlay = new MapboxOverlay({
+    this.overlay = new MapLibreOverlay({
       interleaved: options.interleaved ?? false,
       layers: [],
       onAfterRender: () => {

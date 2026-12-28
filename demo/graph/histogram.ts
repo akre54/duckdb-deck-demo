@@ -16,12 +16,13 @@
  */
 
 import { Buffer as LumaBuffer, Texture } from '@luma.gl/core';
+import type { WebGPUDevice } from '@luma.gl/core/webgpu';
 import {
-  GPUCommandGraph, type CompiledGPUCommandGraph, type GPUCommandGraphInspector, type GraphTextureHandle,
-} from '@luma.gl/gpgpu/gpu-core';
+  GPUCommandGraph, type CompiledGPUCommandGraph, type GPUCommandGraphInspector, type GPUGraphTextureHandle,
+} from '@luma.gl/graph/api';
 import { parseExpr } from '@noodles.gl/planner';
 import { CommandGraphRunner, LumaGroupBy } from '../../src/luma/index.js';
-import { graphId, lumaDeviceFor } from '../../src/luma/dataframe.js';
+import { graphId } from '../../src/luma/dataframe.js';
 import { FULLSCREEN, OVER, computeKernel, renderKernel } from './passes.js';
 
 export const CHART = { width: 512, height: 256, bins: 64 } as const;
@@ -29,8 +30,7 @@ const { width: W, height: H, bins: B } = CHART;
 type Params = Record<string, never>;
 
 export interface HistogramProps {
-  device: GPUDevice;
-  adapter: GPUAdapter;
+  luma: WebGPUDevice;
   /** f32 columns, `rows` long. */
   v: GPUBuffer;
   w: GPUBuffer;
@@ -46,19 +46,18 @@ export class HistogramPipeline {
   private readonly runner: CommandGraphRunner<Params>;
   private readonly targets: Texture[] = [];
 
-  constructor({ device, adapter, v, w, bin, rows, inspector }: HistogramProps) {
+  constructor({ luma, v, w, bin, rows, inspector }: HistogramProps) {
     this.group = new LumaGroupBy({
-      device, adapter, key: { name: 'bin', buffer: bin }, groupCount: B, columns: { v, w }, rows,
+      luma, key: { name: 'bin', buffer: bin }, groupCount: B, columns: { v, w }, rows,
       aggregates: { n: 'count', m: { mean: 'w' } }, predicate: parseExpr('v > {{cut}}'), params: { cut: 0.5 }, inspector,
     });
     const { outputs } = this.group.data();
-    const luma = lumaDeviceFor(device, adapter);
     const graph = new GPUCommandGraph<Params>(luma, { id: graphId('histogram') });
 
     const n = graph.importGPUData('n', outputs.n);
     const m = graph.importGPUData('m', outputs.m);
     const scale = graph.createTransientBuffer({ id: 'scale', byteLength: 16, usage: LumaBuffer.STORAGE });
-    const target = (id: string): GraphTextureHandle => {
+    const target = (id: string): GPUGraphTextureHandle => {
       const descriptor = { id, format: 'rgba8unorm' as const, width: W, height: H, usage: Texture.RENDER | Texture.SAMPLE | Texture.COPY_SRC };
       const texture = luma.createTexture(descriptor);
       this.targets.push(texture);
@@ -68,8 +67,8 @@ export class HistogramPipeline {
     const means = target('mean line');
     const axes = target('axes');
     const chart = target(HistogramPipeline.output);
-    const into = (t: GraphTextureHandle) => ({ colorAttachments: [graph.createTextureView(t)] });
-    const sampled = (t: GraphTextureHandle) => ({ texture: t, usage: 'sampled' as const });
+    const into = (t: GPUGraphTextureHandle) => ({ colorAttachments: [graph.createTextureView(t)] });
+    const sampled = (t: GPUGraphTextureHandle) => ({ texture: t, usage: 'sampled' as const });
     const full = { commandCount: 1, maximumInvocationCount: W * H };
 
     graph.addComputePass({

@@ -43,22 +43,20 @@
     "bench": "vitest bench --run --config vitest.config.ts",
     "bench:gpu": "vitest bench --run --config vitest.browser.config.ts",
     "typecheck": "tsc --noEmit",
-    "perf:gpu": "VITE_PERF=1 vitest run --config vitest.browser.config.ts tests/browser/engines.browser.test.ts tests/browser/groupby.browser.test.ts"
+    "perf:gpu": "VITE_PERF=1 vitest run --config vitest.browser.config.ts tests/browser/engines.browser.test.ts tests/browser/groupby.browser.test.ts tests/browser/batches.browser.test.ts"
   },
   "dependencies": {
     "@noodles.gl/graph-view": "*",
     "@noodles.gl/planner": "*"
   },
   "peerDependencies": {
-    "@deck.gl/core": "^9.4.0",
-    "@deck.gl/geo-layers": "^9.4.0",
-    "@deck.gl/layers": "^9.4.0",
-    "@deck.gl/mapbox": "^9.4.0",
+    "@deck.gl/core": "^10.0.0",
+    "@deck.gl/geo-layers": "^10.0.0",
+    "@deck.gl/layers": "^10.0.0",
+    "@deck.gl/maplibre": "^10.0.0",
     "@duckdb/duckdb-wasm": "^1.29.0",
-    "@luma.gl/core": "^9.4.2",
-    "@luma.gl/experimental": "^9.4.2",
-    "@luma.gl/gpgpu": "^9.4.2",
-    "@luma.gl/webgpu": "^9.4.2",
+    "@luma.gl/core": "^10.0.7",
+    "@luma.gl/graph": "^10.0.7",
     "@math.gl/polygon": "^4.1.0"
   },
   "peerDependenciesMeta": {
@@ -71,7 +69,7 @@
     "@deck.gl/layers": {
       "optional": true
     },
-    "@deck.gl/mapbox": {
+    "@deck.gl/maplibre": {
       "optional": true
     },
     "@duckdb/duckdb-wasm": {
@@ -80,13 +78,7 @@
     "@luma.gl/core": {
       "optional": true
     },
-    "@luma.gl/experimental": {
-      "optional": true
-    },
-    "@luma.gl/gpgpu": {
-      "optional": true
-    },
-    "@luma.gl/webgpu": {
+    "@luma.gl/graph": {
       "optional": true
     },
     "@math.gl/polygon": {
@@ -95,18 +87,15 @@
   },
   "devDependencies": {
     "@dagrejs/dagre": "^3.1.1",
-    "@deck.gl/core": "^9.4.0",
-    "@deck.gl/geo-layers": "^9.4.0",
-    "@deck.gl/layers": "^9.4.0",
-    "@deck.gl/mapbox": "^9.4.0",
+    "@deck.gl/core": "^10.0.0",
+    "@deck.gl/geo-layers": "^10.0.0",
+    "@deck.gl/layers": "^10.0.0",
+    "@deck.gl/maplibre": "^10.0.0",
     "@duckdb/duckdb-wasm": "^1.29.0",
-    "@luma.gl/core": "^9.4.2",
-    "@luma.gl/engine": "^9.4.2",
-    "@luma.gl/experimental": "^9.4.2",
-    "@luma.gl/gpgpu": "^9.4.2",
-    "@luma.gl/shadertools": "^9.4.2",
-    "@luma.gl/webgl": "^9.4.2",
-    "@luma.gl/webgpu": "^9.4.2",
+    "@luma.gl/core": "^10.0.7",
+    "@luma.gl/engine": "^10.0.7",
+    "@luma.gl/graph": "^10.0.7",
+    "@luma.gl/shaders": "^10.0.7",
     "@math.gl/polygon": "^4.1.0",
     "@types/d3-force": "^3.0.10",
     "@types/react": "^19.3.0",

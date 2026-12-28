@@ -108,7 +108,7 @@ async function main(): Promise<void> {
    * they share a canvas, and only one graphics context can own it.
    *
    *   deck-webgl2  no compute: attributes computed by the generated JS loop
-   *   deck-webgpu  compute available: the planner's kernel runs on luma's WebGPU device
+   *   deck-webgpu  compute available: the planner's kernel runs through luma on our device
    *                and deck binds the resulting buffers directly
    */
   let deckPane: DeckPane | undefined;
@@ -168,7 +168,7 @@ async function main(): Promise<void> {
         pane.update(result.plan, rt.sourceUploads, rt.params(), result.rows);
         inspector.renderCompare(result, rt, pane.metrics());
       } else if (deckUsesCompute()) {
-        deckGpuPane ??= new DeckWebgpuPane(deckGpuCanvas);
+        deckGpuPane ??= new DeckWebgpuPane(deckGpuCanvas, gpu.device);
         await deckGpuPane.update(result.plan, rt.sourceUploads, rt.params(), result.rows);
         deckGpuPane.syncCamera(rt.camera, deckGpuCanvas.clientHeight || 600);
         inspector.renderCompare(result, rt, undefined, deckGpuPane.status);

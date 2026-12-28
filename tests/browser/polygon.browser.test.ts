@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Deck, MapView } from '@deck.gl/core';
+import type { Device } from '@luma.gl/core';
 import { programLayers, type ProgramLayerInput } from '../../src/deck/program-pane.js';
 import type { LayerData } from '../../src/program/execute.js';
 
@@ -43,6 +44,8 @@ function renderPixels(input: ProgramLayerInput): Promise<Uint8Array> {
     const timer = setTimeout(() => reject(new Error('deck never rendered')), 10_000);
     const deck = new Deck({
       canvas,
+      // The pixels are read back through `gl`; deck 10 would pick WebGPU here.
+      deviceProps: { type: 'webgl' },
       width: SIZE,
       height: SIZE,
       useDevicePixels: false,
@@ -50,8 +53,8 @@ function renderPixels(input: ProgramLayerInput): Promise<Uint8Array> {
       // 4 degrees ~ 80 px at this zoom (512 px per 360 degrees per 2^zoom).
       viewState: { longitude: 2, latitude: 2, zoom: 3.8 },
       layers: programLayers(input),
-      onAfterRender: ({ gl }: { gl?: WebGL2RenderingContext }) => {
-        if (!gl) return;
+      onAfterRender: ({ device }: { device: Device }) => {
+        const gl = device.handle as WebGL2RenderingContext;
         const out = new Uint8Array(SIZE * SIZE * 4);
         gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, out);
         // The first frame already has the fill; a second guards against a layer that

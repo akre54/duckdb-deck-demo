@@ -136,18 +136,28 @@ kernel's storage-binding count so it can reject candidates over the per-stage li
 - **A prop-only change must hand deck the same binary `data` object.** `DeckProgramPane`
   caches by `LayerData` identity. Building a fresh object per frame turns a uniform write into
   a full attribute upload.
-- **Give luma's GPU Dataframe packed buffers, not DuckDB's record batches.** It dispatches
-  and compacts per batch, so 2048-row chunks turn a 1.6 ms filter into 90 ms at 4M rows and
-  yield one id list per batch. Pack first (the chunked upload tier does), then wrap.
-- **luma's group-by `sum`/`mean` collapses on few groups.** Float sums use a global CAS loop
-  (no float atomics in WebGPU), so cost tracks rows per group: 4M rows on 16 bins is 366 ms
-  against 2.9 ms for `count` alone (FINDINGS §13). Means also differ bitwise run to run.
-  luma.gl#3391 (open) fixes both with a two-pass reduction; until a release has it, this holds.
+- **Give luma's GPU Dataframe packed buffers, not DuckDB's record batches.** luma 10 fuses
+  batches that share a buffer, but its Arrow upload gives each batch its own unless you pass
+  `packBatches: true`: 150 ms a filter against 4.5 ms at 4M rows (FINDINGS §12). Ids are still
+  per batch, so a drawn filter needs one batch. Our chunked upload tier already packs.
 - **luma only uses subgroups if the device requested them.** It checks `device.features`, and
   a feature not in `requiredFeatures` is absent. `initGpu` asks for `subgroups`; a test that
-  builds its own device must too, or it measures luma's slow path (366 vs 55 ms above).
-- **luma's private fields are read in exactly two places.** `commandGraphOf` (the compiled
-  graph behind a GPU Dataframe query) and `resourceUsesOf` (each pass's reads and writes) in
+  builds its own device must too. (The few-group `sum`/`mean` slowdown this used to matter most
+  for is fixed in luma 10.0.7, FINDINGS §13.)
+- **Keep `@luma.gl/graph` out of Vite's pre-bundling.** Its `gpu-dataframe` modules import each
+  other in a cycle that breaks when bundled next to deck ("Class extends value undefined"). The
+  matching `include` list in both Vite configs keeps one copy of luma's core; without it luma's
+  `instanceof` checks fail ("PipelineFactory(webgpu-device)").
+- **luma keeps one wrapper per `GPUDevice`, and only the first `attach()` can give it a canvas.**
+  Create `DeckWebgpuPane` before anything else attaches to that device; it reports an error if
+  it was second.
+- **deck 10's overlay for MapLibre is `MapLibreOverlay` from `@deck.gl/maplibre`.** `MapboxOverlay`
+  type-checks but throws once added to a real MapLibre map. `maplibre.browser.test.ts` uses a real
+  map for that reason; a stand-in `MapLike` would not catch it.
+- **A worktree inside the main checkout resolves missing packages from the parent's
+  `node_modules`.** A dependency you forgot to install silently comes from there, at its version.
+- **luma's private fields are read in exactly two places.** `outputData` (the buffer
+  behind a filter's output view) and `resourceUsesOf` (each pass's reads and writes) in
   `src/luma`. Both throw a clear error if luma renames the field, and
   `graph-description.browser.test.ts` fails on a real compile. Don't add a third; extend the
   upstream request listed in `docs/upstream.md` instead.
