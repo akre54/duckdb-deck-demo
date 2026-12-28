@@ -151,12 +151,15 @@ export class LumaFilter {
     const graph = new GPUCommandGraph<GPUDataFrameQueryParameters>(this.luma, { id: graphId('noodles-luma-filter') });
     graph.add(this.frame.query().filter(expr), { id: 'query' });
     const { rowIndices, selectedCounts, selectionMask } = graph.getContribution<GPUDataFrameQueryContribution>('query');
+    const resolve = exposeOutputs(graph, [...rowIndices.data, ...selectedCounts.data, ...selectionMask.data]);
+    const compiled = graph.compile();
+    const outputData = resolve(this.luma, compiled, params);
     this.outputs = {
       rowIndices: rowIndices.data.map(outputData),
       selectedCounts: selectedCounts.data.map(outputData),
       selectionMask: selectionMask.data.map(outputData),
     };
-    this.runner = new CommandGraphRunner(this.luma, graph.compile(), inspector);
+    this.runner = new CommandGraphRunner(this.luma, compiled, inspector);
   }
 
   /** The compiled command graph, for `describeCommandGraph` and the inspector. */
@@ -384,18 +387,37 @@ export function graphId(prefix: string): string {
 }
 
 /**
- * The storage behind one chunk of a query's output. A contribution publishes its selection as
- * graph views, which name a buffer but do not hand it over: luma's intent is that a consumer
- * joins the same graph. Our draw is a raw WebGPU pass outside it, so this reads the view's
- * `defaultBuffer`, which luma marks internal (10.0.7), and is the one place that does.
- * TODO(luma): use a public accessor for a contribution's physical outputs once there is one.
+ * Hand a query's output buffers to a consumer outside its graph.
+ *
+ * A contribution publishes its selection as graph views, which name a buffer but do not carry it:
+ * luma's intent is that a consumer joins the same graph. Our draw is a raw WebGPU pass outside
+ * it. luma resolves a view to its buffer only through the `getBuffer` a pass gets while encoding,
+ * so this adds a pass that records nothing and keeps what it is given. The function it returns
+ * encodes the compiled graph once, into an encoder that is thrown away, so the buffers are known
+ * before the first run. After that the pass is skipped. It declares no resources because it reads
+ * none: declaring them would make the outputs look consumed to `describeCommandGraph`.
  */
-function outputData(view: GPUGraphDataView<'uint32'>): GPUData {
-  const buffer = view.buffer.defaultBuffer;
-  if (!buffer) throw new Error('this luma version does not keep a query output\'s buffer in `defaultBuffer`; outputData needs updating');
-  return new GPUData({
-    buffer: buffer as GPUData['buffer'], format: view.format, length: view.length, byteOffset: view.byteOffset, bufferOwnership: 'borrow',
+function exposeOutputs(graph: GPUCommandGraph<GPUDataFrameQueryParameters>, views: GPUGraphDataView<'uint32'>[]) {
+  // Fused batches are ranges of one buffer, so there are far fewer buffers than views.
+  const handles = [...new Set(views.map((v) => v.buffer))];
+  const found = new Map<GPUGraphDataView['buffer'], LumaBuffer>();
+  graph.addCopyPass({
+    id: 'query-expose-outputs',
+    description: 'Records no commands. Resolves the output buffers once, for the draw outside this graph.',
+    condition: { id: 'outputs unresolved', source: 'cpu', evaluate: () => found.size === 0 },
+    compile: () => ({
+      encode: ({ getBuffer }) => { for (const h of handles) found.set(h, getBuffer(h)); },
+    }),
   });
+  return (luma: WebGPUDevice, compiled: CompiledGPUCommandGraph<GPUDataFrameQueryParameters>, parameters: GPUDataFrameQueryParameters) => {
+    const encoder = luma.createCommandEncoder({ id: 'resolve outputs' });
+    compiled.encode(encoder, { parameters });
+    encoder.destroy();
+    return (view: GPUGraphDataView<'uint32'>): GPUData => new GPUData({
+      buffer: found.get(view.buffer)! as GPUData['buffer'],
+      format: view.format, length: view.length, byteOffset: view.byteOffset, bufferOwnership: 'borrow',
+    });
+  };
 }
 
 /** A buffer and where in it the data starts. */

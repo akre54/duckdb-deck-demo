@@ -703,8 +703,10 @@ Most of the gaps in §5a, §12 and §13 were luma or deck work. Status as of 202
    filter plus about 1.4 s to compile and first run (§12).
 3. `@luma.gl/graph/gpu-dataframe` has an import cycle that breaks when Vite pre-bundles it with
    `@luma.gl/graph/arrow`. Our Vite configs exclude the package from pre-bundling.
-4. A filter's output buffers and a compiled graph's topology are still only reachable through
-   luma internals (`outputData` and `resourceUsesOf` in `src/luma`).
+4. A compiled graph's topology is still only reachable through luma internals (`resourceUsesOf` in
+   `src/luma`). A filter's output buffers are reachable publicly, but only through the `getBuffer` a
+   pass gets while encoding, so a consumer outside the graph has to add a pass to ask for them
+   (`exposeOutputs`).
 5. `GPUExpression` still has no `floor`, `clamp`, `min`/`max`, `%` or `select`, so a dense group
    key still has to come from DuckDB (D5).
 
@@ -717,7 +719,8 @@ Most of the gaps in §5a, §12 and §13 were luma or deck work. Status as of 202
 3. **Write the deck side of [deck.gl#10781](https://github.com/visgl/deck.gl/issues/10781)** against
    luma's new `GPURowSelection` (compacted row indices plus a GPU-resident count), which covers
    what D2 asked.
-4. **File the import cycle and the output accessor** as luma issues.
+4. **Follow up on the import cycle**, filed as
+   [luma.gl#4430](https://github.com/visgl/luma.gl/issues/4430). The fix is small and tested.
 
 **Open questions.** The luma v10 tracker (#2550) closed with D1–D6 unanswered; its successor,
 [luma.gl#4224](https://github.com/visgl/luma.gl/issues/4224), links them as open design work.

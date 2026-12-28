@@ -52,6 +52,10 @@ Everything here is in luma.gl 10.0.7.
   what D2 asked on the luma side. luma.gl#4224 lists this RFC under T4.
 - [deck.gl#10712](https://github.com/visgl/deck.gl/issues/10712) (v10 tracker), comment
   2026-10-01: the GPU-resident data path checklist.
+- [luma.gl#4430](https://github.com/visgl/luma.gl/issues/4430), filed 2026-12-27: an import cycle in
+  `@luma.gl/graph/gpu-dataframe` throws "Class extends value undefined" when esbuild splits it from
+  `/arrow`. Includes a tested fix. Until it ships, our Vite configs exclude `@luma.gl/graph` from
+  pre-bundling.
 - [gpuweb#4894](https://github.com/gpuweb/gpuweb/issues/4894), comment 2026-10-08: §13 as a data
   point on the f32 atomics polyfill.
 
@@ -68,12 +72,6 @@ Drafts that were written but not posted. The links are to the last commit that h
 
 Found while moving to 10.0.7 and 10.0.0 (2026-12-27), no draft yet:
 
-- **A public way to reach a filter contribution's output buffers.** 10.0.7 publishes the selection
-  as graph views, so a consumer outside the graph has to read the internal `defaultBuffer`
-  (`outputData` in `src/luma/dataframe.ts`).
-- **luma: import cycle in `@luma.gl/graph/gpu-dataframe`.** Pre-bundled by Vite together with
-  `@luma.gl/graph/arrow`, it throws "Class extends value undefined". Works as native modules, so
-  our Vite configs exclude `@luma.gl/graph` from pre-bundling.
 - **luma: `attach()` ignores `createCanvasContext` on a device it already wrapped.** It returns
   the first wrapper with no canvas and no warning.
 - **deck: `Deck` throws if its device is destroyed before its animation loop starts.** Seen once
