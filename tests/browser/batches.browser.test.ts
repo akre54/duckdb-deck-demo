@@ -78,7 +78,8 @@ async function measure(table: Table, v: Float32Array, mode: (typeof MODES)[numbe
   const last = 50 + ((REPS - 1) % 2) * 0.001;
   const byBuffer = new Map<GPUBuffer, number[]>();
   for (const view of selectedCounts.data) {
-    // As `outputData` in src/luma/dataframe.ts: no public accessor for these yet.
+    // luma-internal, and only to check the answer. `exposeOutputs` in src/luma/dataframe.ts is the
+    // public route; it would add a pass to the graph this benchmark times.
     const handle = (view.buffer.defaultBuffer as unknown as { handle: GPUBuffer }).handle;
     byBuffer.set(handle, [...(byBuffer.get(handle) ?? []), view.byteOffset / 4]);
   }

@@ -144,7 +144,7 @@ kernel's storage-binding count so it can reject candidates over the per-stage li
   a feature not in `requiredFeatures` is absent. `initGpu` asks for `subgroups`; a test that
   builds its own device must too. (The few-group `sum`/`mean` slowdown this used to matter most
   for is fixed in luma 10.0.7, FINDINGS §13.)
-- **Keep `@luma.gl/graph` out of Vite's pre-bundling.** Its `gpu-dataframe` modules import each
+- **Keep `@luma.gl/graph` out of Vite's pre-bundling** until luma.gl#4430 is fixed. Its `gpu-dataframe` modules import each
   other in a cycle that breaks when bundled next to deck ("Class extends value undefined"). The
   matching `include` list in both Vite configs keeps one copy of luma's core; without it luma's
   `instanceof` checks fail ("PipelineFactory(webgpu-device)").
@@ -156,11 +156,11 @@ kernel's storage-binding count so it can reject candidates over the per-stage li
   map for that reason; a stand-in `MapLike` would not catch it.
 - **A worktree inside the main checkout resolves missing packages from the parent's
   `node_modules`.** A dependency you forgot to install silently comes from there, at its version.
-- **luma's private fields are read in exactly two places.** `outputData` (the buffer
-  behind a filter's output view) and `resourceUsesOf` (each pass's reads and writes) in
-  `src/luma`. Both throw a clear error if luma renames the field, and
-  `graph-description.browser.test.ts` fails on a real compile. Don't add a third; extend the
-  upstream request listed in `docs/upstream.md` instead.
+- **luma's private fields are read in exactly two places**, both in `src/luma` and both for the
+  graph viewer: `resourceUsesOf` (each pass's reads and writes) and `previewCommandGraphResource`
+  (a resource's allocation). `graph-description.browser.test.ts` fails on a real compile if luma
+  renames a field. Don't add a third. For a filter's output buffers use the public `getBuffer`, as
+  `exposeOutputs` does; for topology, extend the upstream request listed in `docs/upstream.md`.
 - **A transient can share memory with another transient, so its preview may show the other
   one.** luma aliases transients whose lifetimes do not overlap: in the heatmap, `blur v` reused
   `density`'s allocation, and `density` read back as the blur. A graph whose steps are meant to be
